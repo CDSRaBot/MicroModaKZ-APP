@@ -2,6 +2,26 @@
 
 This project uses Spec-Driven Development (SDD) and GitHub Projects.
 
+## Spec Kit integration
+
+GitHub Copilot uses the Spec Kit skills initialized in `.github/skills/`.
+The installed workflow is:
+
+```text
+/speckit-constitution
+  -> /speckit-specify
+  -> /speckit-clarify
+  -> /speckit-plan
+  -> /speckit-tasks
+  -> /speckit-analyze
+  -> /speckit-implement
+  -> /speckit-converge
+```
+
+The constitution is private and belongs in
+`.project/constitution/constitution.md`. Public feature specifications are
+created under `docs/specifications/`.
+
 ## SDD lifecycle
 
 Each feature follows this sequence:
