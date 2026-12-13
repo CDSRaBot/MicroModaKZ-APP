@@ -29,6 +29,7 @@ project root is yours (a mini-app front-end, config, docs).
 | `tgcloud/endpoints/`  | Functions the Mini App calls (`POST /api/<name>`), **one level only**. |
 | `tgcloud.jsonc`       | Project config. Its `"static"` block names the build folder hosted as the Mini App. |
 | `docs/`               | Reference docs (this project's, for you). Not deployed.           |
+| `.project/`           | Private decisions, standards, research, templates, and session state. Git-ignored. |
 | `.tgcloud/`           | CLI state (credentials, snapshot, cached layout). **Never edit or read from here** — it's gitignored machine state. |
 
 Only `.js` files under `tgcloud/` (`schema.js`, `lib/`, `handlers/`, `endpoints/`) are deployed
@@ -36,6 +37,21 @@ as code, plus — when `tgcloud.jsonc` names one — the front-end's build folde
 the Mini App's static files. Everything else (Markdown, config, `.tgcloud/`, the
 front-end's sources) is local-only. Module names are relative to `tgcloud/`: the
 file `tgcloud/handlers/message.js` is the module `handlers/message`.
+
+## Development process
+
+This project uses Spec-Driven Development. Work from broad requirements toward
+atomic functions with explicit interfaces:
+
+```text
+product -> capability -> scenario -> specification -> plan -> contract -> task -> function
+```
+
+Public specifications and stable documentation belong in `docs/`. Internal
+decisions, standards, research, templates, and session state belong in the
+Git-ignored `.project/` directory. GitHub Projects tracks work status and links
+to Issues, specifications, contracts, pull requests, and commits; it is not the
+source of truth for project decisions.
 
 ## Mini App front-end
 
