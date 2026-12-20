@@ -1,0 +1,340 @@
+---
+
+description: "Implementation tasks for Shopping Flow MVP"
+---
+
+# Tasks: Shopping Flow MVP
+
+**Input**: Design documents from
+`docs/specifications/001-shopping-flow/`
+
+**Prerequisites**: `plan.md`, `spec.md`, `research.md`, `data-model.md`,
+`contracts/`, and `quickstart.md`
+
+**Tests**: No separate test framework was requested in the specification.
+Validation tasks use the contract scenarios and `quickstart.md`.
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: Create the deployed module layout without changing runtime
+behavior.
+
+- [ ] T001 Create the planned `tgcloud/lib/`, `tgcloud/endpoints/`, and
+  `tgcloud/handlers/` module files with `.js` extensions, preserving the
+  existing `tgcloud/handlers/message.js` entry point
+- [ ] T002 [P] Add a shared module boundary checklist to
+  `docs/specifications/001-shopping-flow/quickstart.md` covering SDK-only
+  imports, `.js` relative imports, and awaited database operations
+- [ ] T003 [P] Add a feature validation fixture outline to
+  `docs/specifications/001-shopping-flow/quickstart.md` for a test customer,
+  two administrators, published products, and a hidden product
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: Implement the schema, trust boundaries, common validation, and
+logging primitives required by every user story.
+
+**Checkpoint**: No user story implementation begins until this phase is
+complete and the schema review has passed.
+
+- [ ] T004 Define the named SQLite tables, indexes, checks, timestamps, and
+  logical relationships in `tgcloud/schema.js` for Customer.id,
+  Customer.telegram_id, Customer.username, Customer.display_name,
+  Customer.phone, Customer.language, Customer.created_at,
+  Customer.updated_at, Administrator.telegram_id, Administrator.is_active,
+  Administrator.created_at, Administrator.updated_at, Product.id, Product.name,
+  Product.description, Product.images, Product.price_minor,
+  Product.attributes, Product.is_published, Product.created_at,
+  Product.updated_at, Cart.customer_id, Cart.updated_at, CartItem.cart_id,
+  CartItem.product_id, CartItem.quantity, Order.customer_id,
+  Order.submission_id, Order.status, Order.fulfilment_type, Order.total_minor,
+  Order.created_at, Order.updated_at, OrderItem.product_id,
+  OrderItem.quantity, OrderItem.unit_price, OrderStatusHistory.order_id,
+  OrderStatusHistory.previous_status, OrderStatusHistory.next_status,
+  OrderStatusHistory.actor_telegram_id, NotificationDelivery.order_id,
+  NotificationDelivery.telegram_id, NotificationDelivery.status,
+  NotificationDelivery.attempt_count, NotificationDelivery.next_attempt_at,
+  NotificationDelivery.last_error, and NotificationDelivery.sent_at as specified
+  in `data-model.md`
+- [ ] T005 Implement trust-boundary validation and stable categorized errors in
+  `tgcloud/lib/validation.js` for Customer.phone, Customer.language,
+  Product.price_minor, CartItem.quantity, Order.fulfilment_type,
+  Order.submission_id, and delivery address rules from `data-model.md`
+- [ ] T006 [P] Implement locale selection, three-language system messages,
+  `Asia/Almaty` display formatting, and primary-language product text handling
+  in `tgcloud/lib/localization.js` for Product.name, Product.description, and
+  Customer.language from `data-model.md`
+- [ ] T007 [P] Implement structured redacted logging with correlation IDs in
+  `tgcloud/lib/logging.js`, excluding raw init data, tokens, credentials, and
+  unnecessary customer or order payloads
+- [ ] T008 Implement verified Mini App customer resolution and active
+  administrator authorization helpers in `tgcloud/lib/auth.js`, using
+  `ctx.initData.user.id` and Administrator.telegram_id /
+  Administrator.is_active from `data-model.md`
+- [ ] T009 Verify the supported database transaction or atomic-write primitive
+  and document the chosen order-creation strategy in
+  `docs/specifications/001-shopping-flow/research.md`; block implementation
+  from claiming atomic order creation until this capability is confirmed
+- [ ] T010 Review the schema diff and migration/recovery approach in
+  `docs/specifications/001-shopping-flow/quickstart.md` before any
+  `tgcloud migrate` command
+
+## Phase 3: User Story 1 - Browse and Select a Product (Priority: P1) 🎯 MVP
+
+**Goal**: Customers can view published products and inspect a product card
+without seeing hidden products.
+
+**Independent Test**: With one published and one hidden product, the catalog
+endpoint returns only the published product and its complete card data.
+
+### Implementation
+
+- [ ] T011 [P] [US1] Implement published-product queries and product-card
+  mapping in `tgcloud/lib/catalog.js` for Product.name,
+  Product.description, Product.images, Product.price_minor,
+  Product.attributes, and Product.is_published from `data-model.md`
+- [ ] T012 [US1] Implement the Mini App `catalog` endpoint contract in
+  `tgcloud/endpoints/catalog.js`, deriving the caller from verified init data
+  and returning the shapes in `contracts/catalog.md`
+- [ ] T013 [US1] Add localized not-found and hidden-product handling to
+  `tgcloud/endpoints/catalog.js` using `tgcloud/lib/validation.js` and
+  `tgcloud/lib/localization.js`
+- [ ] T014 [US1] Implement authorized catalog create, edit, publish, and hide
+  command handling in `tgcloud/handlers/message.js` and
+  `tgcloud/lib/catalog.js`, enforcing Administrator.telegram_id and
+  Administrator.is_active from `data-model.md`
+- [ ] T015 [US1] Run the catalog scenarios in
+  `docs/specifications/001-shopping-flow/quickstart.md` and verify that
+  unauthorized users receive no administrative catalog data
+
+**Checkpoint**: Published catalog browsing and product administration are
+independently demonstrable.
+
+## Phase 4: User Story 2 - Build a Cart (Priority: P1)
+
+**Goal**: A customer can add, update, remove, and review products in a
+personal cart with recalculated totals.
+
+**Independent Test**: A customer can perform every cart operation, see totals
+change, and cannot submit a hidden product.
+
+### Implementation
+
+- [ ] T016 [P] [US2] Implement customer/cart ownership queries and cart item
+  mutations in `tgcloud/lib/cart.js` for Cart.customer_id,
+  CartItem.product_id, CartItem.quantity, and the unique cart/product pair
+  from `data-model.md`
+- [ ] T017 [US2] Implement cart total calculation from current Product.price_minor
+  and Product.is_published in `tgcloud/lib/cart.js`, never treating a client
+  total as order truth
+- [ ] T018 [US2] Implement the Mini App `cart` endpoint contract in
+  `tgcloud/endpoints/cart.js` using the operations and response shape in
+  `contracts/cart.md`
+- [ ] T019 [US2] Reject invalid quantities and newly adding hidden products in
+  `tgcloud/endpoints/cart.js` using CartItem.quantity and Product.is_published
+  citations from `data-model.md`
+- [ ] T020 [US2] Run the cart scenarios in
+  `docs/specifications/001-shopping-flow/quickstart.md`, including a hidden
+  item already present in a cart
+
+**Checkpoint**: Cart behavior is independently demonstrable and preserves
+customer ownership.
+
+## Phase 5: User Story 3 - Create an Order (Priority: P1)
+
+**Goal**: A customer can submit a valid pickup or delivery order without
+payment, with a stable immutable snapshot.
+
+**Independent Test**: Valid pickup and delivery submissions create one
+`created` order; invalid submissions create none; a repeated submission key
+returns the original order.
+
+### Implementation
+
+- [ ] T021 [P] [US3] Implement order input normalization and fulfilment
+  validation in `tgcloud/lib/orders.js` for Customer.phone, Customer.language,
+  Order.fulfilment_type, Order.submission_id, and delivery address/comment
+  rules from `data-model.md`
+- [ ] T022 [US3] Implement current-product revalidation, immutable item
+  snapshot construction, and KZT total calculation in
+  `tgcloud/lib/orders.js` for Product.is_published, Product.price_minor,
+  OrderItem.quantity, OrderItem.unit_price, and Order.total_minor from
+  `data-model.md`
+- [ ] T023 [US3] Implement atomic order creation and duplicate submission
+  handling in `tgcloud/lib/orders.js` for Order.customer_id,
+  Order.submission_id, Order.status, Order.created_at, and OrderItem fields
+  from `data-model.md`, using the primitive selected by T009
+- [ ] T024 [US3] Implement the Mini App `orders` endpoint contract in
+  `tgcloud/endpoints/orders.js` with the success and EndpointError shapes in
+  `contracts/order.md`
+- [ ] T025 [US3] Persist the order before any external Telegram API call and
+  create durable notification records for each active administrator in
+  `tgcloud/lib/orders.js` for NotificationDelivery.order_id,
+  NotificationDelivery.telegram_id, and NotificationDelivery.status from
+  `data-model.md`
+- [ ] T026 [US3] Run order validation scenarios from
+  `docs/specifications/001-shopping-flow/quickstart.md` for empty carts,
+  hidden products, changed prices, invalid phones, missing delivery address,
+  pickup, delivery, and repeated submission IDs
+
+**Checkpoint**: Order creation is independently demonstrable and payment-free.
+
+## Phase 6: User Story 4 - Manage Catalog and Orders (Priority: P1)
+
+**Goal**: Authorized administrators can manage products and valid order status
+transitions; unauthorized users cannot access administrative data.
+
+**Independent Test**: An active administrator can perform supported catalog
+actions and valid status transitions, while an unauthorized Telegram ID and
+invalid transition produce no protected write.
+
+### Implementation
+
+- [ ] T027 [P] [US4] Implement centralized administrator command parsing and
+  refusal behavior in `tgcloud/handlers/message.js` using
+  Administrator.telegram_id and Administrator.is_active from `data-model.md`
+- [ ] T028 [US4] Implement callback acknowledgement and action routing in
+  `tgcloud/handlers/callback_query.js`, delegating all mutations to shared
+  `tgcloud/lib/` modules
+- [ ] T029 [US4] Implement order status transition validation and history writes
+  in `tgcloud/lib/orders.js` for Order.status and OrderStatusHistory.order_id,
+  OrderStatusHistory.previous_status, OrderStatusHistory.next_status,
+  OrderStatusHistory.actor_telegram_id, and OrderStatusHistory.reason from
+  `data-model.md`
+- [ ] T030 [US4] Implement administrator order-status commands and localized
+  confirmations in `tgcloud/handlers/message.js` according to
+  `contracts/admin.md`
+- [ ] T031 [US4] Reject completed-order mutations and all invalid transitions
+  without a database write in `tgcloud/lib/orders.js`, preserving the terminal
+  Order.status invariant from `data-model.md`
+- [ ] T032 [US4] Run administrator authorization and status-transition
+  scenarios from `docs/specifications/001-shopping-flow/quickstart.md`,
+  including partial permissions and terminal orders
+
+**Checkpoint**: Catalog and order administration is independently demonstrable.
+
+## Phase 7: User Story 5 - Notify Administrators (Priority: P1)
+
+**Goal**: Every active administrator receives the fulfilment information for a
+  newly created order, and failed delivery remains diagnosable and retryable.
+
+**Independent Test**: A valid order creates one notification record per active
+administrator; successful sends are marked delivered, failed sends preserve the
+order, and the administrator retry command can reprocess failures.
+
+### Implementation
+
+- [ ] T033 [P] [US5] Implement localized fulfilment notification rendering in
+  `tgcloud/lib/notifications.js` from immutable Order and OrderItem snapshots,
+  using Order.total_minor, Order.fulfilment_type, Customer.phone, and
+  NotificationDelivery data-model fields
+- [ ] T034 [US5] Implement Telegram delivery and categorized Bot API failure
+  handling in `tgcloud/lib/notifications.js`, recording
+  NotificationDelivery.status, NotificationDelivery.attempt_count,
+  NotificationDelivery.last_error, and NotificationDelivery.sent_at from
+  `data-model.md`
+- [ ] T035 [US5] Implement administrator-triggered notification retry in
+  `tgcloud/handlers/message.js` and `tgcloud/lib/notifications.js`, selecting
+  failed NotificationDelivery records and honoring retry metadata without
+  exposing customer payloads in logs
+- [ ] T036 [US5] Verify per-administrator partial success, retry behavior,
+  localized output, privacy redaction, and the 60-second success criterion
+  using `docs/specifications/001-shopping-flow/quickstart.md`
+
+**Checkpoint**: Notification delivery and retry diagnosis are independently
+demonstrable.
+
+## Phase 8: Polish and Cross-Cutting Validation
+
+**Purpose**: Validate the complete MVP against the specification and release
+controls.
+
+- [ ] T037 [P] Update `docs/specifications/001-shopping-flow/quickstart.md`
+  with the final module names, runtime commands, expected errors, and any
+  serverless-token prerequisites discovered during implementation
+- [ ] T038 [P] Review every deployed import and database terminal operation in
+  `tgcloud/` for SDK-only imports, `.js` relative imports, and `await` usage
+- [ ] T039 Run the complete quickstart validation, `node --check` for every
+  deployed module, `git diff --check`, and a secret/log redaction review
+- [ ] T040 Review schema changes and migration/recovery state, then document
+  the approved `tgcloud push` and separate `tgcloud migrate` sequence in
+  `docs/specifications/001-shopping-flow/quickstart.md`
+- [ ] T041 Run `/speckit-converge` after implementation and resolve every
+  remaining specification, contract, or validation gap before release
+
+## Dependencies and Execution Order
+
+### Phase Dependencies
+
+- Setup (Phase 1) has no prerequisites.
+- Foundational (Phase 2) depends on Setup and blocks every user story.
+- User stories depend on Foundational and follow the dependency graph below.
+- Polish depends on all MVP user stories and completed runtime validation.
+
+### User Story Dependency Graph
+
+```text
+Foundational
+    ├──> US1 Catalog
+    └──> US2 Cart ───> US3 Orders ───> US5 Notifications
+             └──────────────> US4 Administration
+US1 Catalog ────────────────> US4 Administration
+US4 Administration ─────────> US5 Notifications
+```
+
+- **US1**: Depends only on Foundational.
+- **US2**: Depends on Foundational and the Product schema from US1's shared
+  catalog boundary.
+- **US3**: Depends on US1 product queries and US2 cart behavior.
+- **US4**: Depends on US1 catalog actions and US3 order/status entities.
+- **US5**: Depends on US3 order creation and US4 administrator authorization.
+
+### Parallel Opportunities
+
+- T002 and T003 can run in parallel after T001.
+- T006 and T007 can run in parallel with T005; T008 can run in parallel with
+  T006/T007 after the schema names are agreed.
+- T011 can run in parallel with T012; T016 can begin after the shared schema
+  foundation while T014 remains catalog-specific.
+- T027 and T028 can run in parallel; T033 and T034 can run in parallel after
+  the order snapshot contract exists.
+- T037 and T038 can run in parallel during Polish.
+
+## Parallel Example: User Story 1
+
+```text
+Task: T011 Implement published-product queries in tgcloud/lib/catalog.js
+Task: T012 Implement the catalog endpoint in tgcloud/endpoints/catalog.js
+```
+
+## Parallel Example: User Story 5
+
+```text
+Task: T033 Implement notification rendering in tgcloud/lib/notifications.js
+Task: T034 Implement Telegram delivery failure handling in the same module
+```
+
+## Implementation Strategy
+
+### MVP First
+
+1. Complete Setup and Foundational phases.
+2. Implement US1 catalog and validate it independently.
+3. Implement US2 cart and validate it independently.
+4. Implement US3 order creation and validate idempotency and snapshots.
+5. Implement US4 administration and US5 notifications.
+6. Run Polish validation and `/speckit-converge`.
+
+### Incremental Delivery
+
+Each story must preserve the contracts and data invariants already delivered.
+Do not begin payment integration, quantitative inventory, delivery pricing, or
+automatic scheduler work in this MVP.
+
+## Completion Criteria
+
+- Every task uses the required checkbox, sequential ID, optional `[P]` marker,
+  story label where required, and an exact file path.
+- Every constrained field in `data-model.md` is cited by an implementing task.
+- Every user story has an independent test criterion and validation task.
+- The MVP remains within the approved scope and constitution gates.
