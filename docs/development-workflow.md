@@ -2,6 +2,24 @@
 
 This project uses Spec-Driven Development (SDD) and GitHub Projects.
 
+## GitHub Project
+
+The active project is [MicroModaKZ Development](https://github.com/users/CDSRaBot/projects/2).
+It is linked to the `CDSRaBot/MicroModaKZ-APP` repository.
+
+Issues and pull requests are the work items. The Project tracks their status
+and relationships without becoming the source of project decisions.
+
+Project fields currently used:
+
+- `Status` — `Todo`, `In Progress`, `Done`;
+- `Labels` — work type and other cross-cutting classification;
+- `Milestone` — priority or release grouping;
+- `Area` — `Bot`, `Mini App`, `Database`, `Admin`, `Integration`,
+  `Documentation`, or `Infrastructure`;
+- `Spec ID` — link to the public specification under `docs/specifications/`;
+- `Target` — optional target date.
+
 ## Spec Kit integration
 
 GitHub Copilot uses the Spec Kit skills initialized in `.github/skills/`.
