@@ -3,3 +3,4 @@
 .specify/memory/constitution.md
 node_modules/
 .env
+.vscode/

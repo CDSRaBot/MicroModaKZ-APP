@@ -1,0 +1,66 @@
+# Quickstart Validation: Shopping Flow MVP
+
+This guide validates the serverless modules after implementation. It does not
+apply migrations or deploy code automatically.
+
+## Prerequisites
+
+1. Node.js, npm, and the project dependency from `package.json`.
+2. A configured `tgcloud` login for runtime scenarios. Until the token is
+   available, perform static checks and keep runtime checks pending.
+3. A test Telegram user, at least two configured administrator IDs, and test
+   products.
+
+## Static checks
+
+From the repository root:
+
+```powershell
+npm install
+node --check tgcloud/schema.js
+Get-ChildItem tgcloud\lib,tgcloud\endpoints,tgcloud\handlers -Filter *.js -Recurse |
+  ForEach-Object { node --check $_.FullName }
+git diff --check
+```
+
+Expected result: every deployed JavaScript module parses successfully and
+there are no whitespace errors.
+
+## Runtime scenarios
+
+Use `npx tgcloud run` with the module names from the contracts. Example:
+
+```powershell
+npx tgcloud run endpoints/catalog '{}' --ctx '{ initData: { user: { id: 1001 } } }'
+```
+
+Verify:
+
+1. Published products are returned; hidden products are absent.
+2. A customer can create, update, and remove cart items; totals recalculate.
+3. Empty carts, invalid phone numbers, missing delivery addresses, and hidden
+   products produce localized endpoint errors without creating orders.
+4. Valid pickup and delivery requests create one `created` order with item and
+   price snapshots.
+5. Repeating the same `submission_id` returns the same order and creates no
+   second order; a new key is independent.
+6. Notification records cover every active administrator and preserve orders
+   when one delivery fails.
+7. Only `created -> confirmed -> completed`, `created -> cancelled`, and
+   `confirmed -> cancelled` succeed.
+8. Non-administrators cannot read or mutate catalog-management or order-status
+   data.
+
+## Migration and deployment gate
+
+After schema review and approval:
+
+```powershell
+npx tgcloud status
+npx tgcloud push
+npx tgcloud migrate
+npx tgcloud webhook
+```
+
+`push` and `migrate` are separate controlled operations. Do not run the
+migration until the schema diff and rollback/recovery approach are reviewed.
