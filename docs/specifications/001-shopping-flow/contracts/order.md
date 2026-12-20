@@ -9,6 +9,10 @@
 {
   "submission_id": "client-generated-key",
   "phone": "+77001234567",
+  "phone_consent": {
+    "confirmed": true,
+    "source": "telegram_contact|explicit"
+  },
   "fulfilment": {
     "type": "pickup|delivery",
     "address": "required for delivery",
@@ -19,10 +23,11 @@
 ```
 
 The endpoint derives customer identity from verified init data. It validates
-consent, normalizes the phone, rechecks cart contents and current product
-prices, creates the immutable snapshot, and then schedules notification
-processing by creating durable notification records. Failed records are retried
-through the administrator retry command in the MVP.
+either a verified Telegram contact-sharing event or explicit
+`phone_consent.confirmed = true`, stores the `phone_consent_source`, normalizes
+the phone, rechecks cart contents and current product prices, creates the
+immutable snapshot, and then creates durable notification records. Failed
+records are retried through the administrator retry command in the MVP.
 
 **Success output**:
 

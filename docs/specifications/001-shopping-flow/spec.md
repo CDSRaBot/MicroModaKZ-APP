@@ -19,6 +19,11 @@ order post-processing.
 - Q: Must product names and descriptions be stored in Kazakh, Russian, and English in the MVP? → A: Customer-facing UI and system messages support all three languages; product content uses one primary text variant and may gain translations later.
 - Q: How should repeated order submissions be handled after a double click or network retry? → A: Each submission uses a required `submission_id`; repeating the same key returns the original order result, while a new key may create a new order.
 - Q: Which phone format is valid for the MVP? → A: Kazakhstan numbers in international `+7XXXXXXXXXX` format; spaces, brackets, and hyphens may be normalized before storage.
+- Q: Which configured administrators should receive new-order notifications? → A: `is_active` controls notification delivery; inactive administrators remain configured for history and can be reactivated later.
+- Q: How should consent for sharing a phone number be recorded? → A: Accept either a verified Telegram contact-sharing event or explicit `phone_consent: true`; store the consent source without storing raw init data.
+- Q: What public identifier format should products use? → A: Product identifiers are opaque EAN-13 codes; the default internal-use prefix is `200`, with country/company/product prefixes configurable.
+- Q: How should EAN-13 product identifiers be validated? → A: Accept only 13 digits with a valid check digit; validate the prefix against protected configuration.
+- Q: Should MVP validation use a fixed statistical sample for the 95% success criteria? → A: No fixed sample in MVP; validate functional outcomes now and defer statistical SLA measurement to a later load-validation stage.
 
 ## User Scenarios & Testing
 
@@ -128,13 +133,14 @@ Telegram so that I can begin fulfilment without opening another system.
 operations.
 
 **Independent Test**: Creating a valid order sends a complete notification to
-each configured administrator.
+each configured administrator with `is_active = true`.
 
 **Acceptance Scenarios**:
 
 1. **Given** an order is created successfully, **When** notification processing
-   runs, **Then** each configured administrator receives the order identifier,
-   items, quantities, total, customer identity, phone, and fulfilment details.
+   runs, **Then** each configured administrator with `is_active = true` receives
+   the order identifier, items, quantities, total, customer identity, phone,
+   and fulfilment details.
 2. **Given** an administrator notification cannot be delivered, **When** the
    order remains created, **Then** the failure is logged and the order remains
    retrievable for later processing.
@@ -158,15 +164,20 @@ each configured administrator.
 ### Functional Requirements
 
 - **FR-001**: The system MUST show only published products to customers.
-- **FR-002**: A product MUST support a stable identity, name, description,
-  images, price in KZT, publication state, and extensible attributes.
+- **FR-002**: A product MUST support a stable opaque EAN-13 identity, name,
+  description, images, price in whole KZT, publication state, and extensible
+  attributes.
+- **FR-005**: The system MUST accept product identifiers only when they contain
+  13 digits, have a valid EAN-13 check digit, and use a prefix allowed by
+  protected configuration.
 - **FR-003**: The system MUST allow a customer to add, update, and remove
   products in a personal cart.
 - **FR-004**: The system MUST recalculate cart totals after every cart change.
 - **FR-006**: The system MUST require a non-empty cart, a phone number obtained
-  with user consent, and a fulfilment choice before creating an order. The
+  through a verified Telegram contact-sharing event or explicit
+  `phone_consent: true`, and a fulfilment choice before creating an order. The
   phone number MUST be a Kazakhstan number in normalized international
-  `+7XXXXXXXXXX` format.
+  `+7XXXXXXXXXX` format, and the consent source MUST be stored.
 - **FR-007**: The system MUST require an address and optional comment when
   delivery is selected.
 - **FR-008**: The system MUST support pickup without requiring a delivery
@@ -179,8 +190,8 @@ each configured administrator.
 - **FR-011**: The system MUST require a client-generated `submission_id` for
   order creation, return the original order result for a repeated key, and
   prevent an unintended duplicate order for that key.
-- **FR-012**: The system MUST notify every configured administrator through
-  Telegram after successful order creation.
+- **FR-012**: The system MUST notify every configured administrator with
+  `is_active = true` through Telegram after successful order creation.
 - **FR-013**: The system MUST preserve an order when notification delivery
   fails and MUST record the failure for diagnosis and retry handling.
 - **FR-014**: The system MUST restrict catalog and order administration to
@@ -255,6 +266,9 @@ each configured administrator.
 - Payment collection, delivery pricing, and external delivery-provider
   integration are outside the MVP.
 - Product translations beyond the primary text variant are outside the MVP.
+- Statistical measurement of the 95% order and notification thresholds is
+  deferred to a later load-validation stage; MVP validation proves functional
+  correctness and failure handling.
 - A failed administrator notification does not invalidate a successfully
   created order.
 

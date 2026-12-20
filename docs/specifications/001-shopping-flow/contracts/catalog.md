@@ -9,8 +9,10 @@
 { "product_id": "optional-stable-id" }
 ```
 
-Without `product_id`, return published products. With it, return one published
-product or a localized not-found error. Hidden products are never disclosed.
+Without `product_id`, return published products. With it, require a 13-digit
+EAN-13 value with a valid check digit and an allowed configured prefix, then
+return one published product or a localized not-found error. Hidden products
+are never disclosed.
 
 **Output**:
 

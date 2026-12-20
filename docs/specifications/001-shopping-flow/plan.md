@@ -85,7 +85,9 @@ docs/specifications/001-shopping-flow/
 │   ├── catalog.md
 │   ├── cart.md
 │   ├── order.md
-│   └── admin.md
+│   ├── admin.md
+│   ├── payment-provider.md
+│   └── post-processor.md
 └── tasks.md              # Created by /speckit-tasks
 ```
 

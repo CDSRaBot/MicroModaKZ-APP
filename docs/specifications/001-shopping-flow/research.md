@@ -16,8 +16,9 @@ imports were rejected because they are unavailable to the serverless runtime.
 ## Database and integrity
 
 **Decision**: Use named tables in `tgcloud/schema.js`, JSON columns for
-extensible product attributes and immutable order snapshots, indexes for user,
-publication, status, and idempotency lookups, and application-level integrity.
+extensible product attributes and immutable order snapshots, whole-KZT integer
+price fields, indexes for user, publication, status, and idempotency lookups,
+and application-level integrity.
 
 **Rationale**: The SDK uses asynchronous SQLite operations and does not support
 usable foreign-key enforcement. Explicit validation and ordered writes are
@@ -30,15 +31,17 @@ were rejected by platform constraints.
 
 **Decision**: Require a client-generated `submission_id` scoped to the
 customer and enforce a unique lookup before creating an order. Re-read
-published products and prices immediately before creating immutable snapshots.
-Use a single transaction primitive if the SDK exposes one; otherwise verify the
-supported atomic operation before implementation.
+published products and prices immediately before creating an immutable JSON
+items snapshot stored in the single Order row. Create notification records only
+after the order insert succeeds.
 
 **Rationale**: Client-side button disabling cannot protect against retries,
 timeouts, or duplicate requests. Client prices and cart totals are untrusted.
 
 **Alternatives considered**: Time-window matching and client-only locking were
-rejected because they can merge legitimate orders or miss retries.
+rejected because they can merge legitimate orders or miss retries. Separate
+Order and OrderItem writes were rejected because the documented SDK exposes no
+transaction API.
 
 ## Notification reliability
 
@@ -64,6 +67,22 @@ translations extensible without changing the order snapshot contract.
 
 **Alternatives considered**: Requiring three product translations at launch was
 rejected as unnecessary MVP scope.
+
+## Public identifiers
+
+**Decision**: Use opaque EAN-13 strings for public product identifiers, with
+`200` as the default internal-use prefix and configurable country/company/product
+prefixes. Keep database implementation identifiers private.
+
+**Rationale**: This supports the product-code requirement without exposing
+sequential database IDs.
+
+**Alternatives considered**: Direct integer IDs were rejected for public
+contracts; replacing the business code with UUIDs would discard the requested
+EAN-13 workflow.
+
+Order identifiers use opaque random text values and are independent of product
+EAN-13 identifiers.
 
 ## Platform invocation risk
 

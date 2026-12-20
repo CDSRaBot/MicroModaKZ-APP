@@ -45,7 +45,8 @@ Verify:
 5. Repeating the same `submission_id` returns the same order and creates no
    second order; a new key is independent.
 6. Notification records cover every active administrator and preserve orders
-   when one delivery fails.
+   when one delivery fails. This is a functional check; statistical
+   measurement of the 95% target is deferred to a later load-validation stage.
 7. Only `created -> confirmed -> completed`, `created -> cancelled`, and
    `confirmed -> cancelled` succeed.
 8. Non-administrators cannot read or mutate catalog-management or order-status
