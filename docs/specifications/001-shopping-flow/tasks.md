@@ -14,18 +14,23 @@ description: "Implementation tasks for Shopping Flow MVP"
 **Tests**: No separate test framework was requested in the specification.
 Validation tasks use the contract scenarios and `quickstart.md`.
 
+**Execution tracking**: GitHub Issues linked below are the source of truth for
+task status, implementation progress, blockers, validation results, and related
+commits or pull requests. This document remains the ordered design task list;
+project decisions remain in the specification and contracts.
+
 ## Phase 1: Setup (Shared Infrastructure)
 
 **Purpose**: Create the deployed module layout without changing runtime
 behavior.
 
-- [ ] T001 Create the planned `tgcloud/lib/`, `tgcloud/endpoints/`, and
+- [ ] [T001](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/2) Create the planned `tgcloud/lib/`, `tgcloud/endpoints/`, and
   `tgcloud/handlers/` module files with `.js` extensions, preserving the
   existing `tgcloud/handlers/message.js` entry point
-- [ ] T002 [P] Add a shared module boundary checklist to
+- [ ] [T002](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/3) [P] Add a shared module boundary checklist to
   `docs/specifications/001-shopping-flow/quickstart.md` covering SDK-only
   imports, `.js` relative imports, and awaited database operations
-- [ ] T003 [P] Add a feature validation fixture outline to
+- [ ] [T003](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/4) [P] Add a feature validation fixture outline to
   `docs/specifications/001-shopping-flow/quickstart.md` for a test customer,
   two administrators, published products, and a hidden product
 
@@ -37,7 +42,7 @@ logging primitives required by every user story.
 **Checkpoint**: No user story implementation begins until this phase is
 complete and the schema review has passed.
 
-- [ ] T004 Define the named SQLite tables, indexes, checks, timestamps, and
+- [ ] [T004](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/5) Define the named SQLite tables, indexes, checks, timestamps, and
   logical relationships in `tgcloud/schema.js` for Customer.id,
   Customer.telegram_id, Customer.username, Customer.display_name,
   Customer.phone, Customer.phone_consent_source, Customer.language, Customer.created_at,
@@ -59,26 +64,26 @@ complete and the schema review has passed.
   NotificationDelivery.last_error, NotificationDelivery.sent_at,
   NotificationDelivery.created_at, and NotificationDelivery.updated_at as
   specified in `data-model.md`
-- [ ] T005 Implement trust-boundary validation and stable categorized errors in
+- [ ] [T005](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/6) Implement trust-boundary validation and stable categorized errors in
   `tgcloud/lib/validation.js` for Customer.phone, Customer.phone_consent_source,
   Customer.language, Product.images,
   Product.id, Product.price_kzt, CartItem.quantity, Order.fulfilment_type,
   Order.submission_id, and delivery address rules from `data-model.md`
-- [ ] T006 [P] Implement locale selection, three-language system messages,
+- [ ] [T006](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/7) [P] Implement locale selection, three-language system messages,
   `Asia/Almaty` display formatting, and primary-language product text handling
   in `tgcloud/lib/localization.js` for Product.name, Product.description, and
   Customer.language from `data-model.md`
-- [ ] T007 [P] Implement structured redacted logging with correlation IDs in
+- [ ] [T007](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/8) [P] Implement structured redacted logging with correlation IDs in
   `tgcloud/lib/logging.js`, excluding raw init data, tokens, credentials, and
   unnecessary customer or order payloads
-- [ ] T008 Implement verified Mini App customer resolution and active
+- [ ] [T008](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/9) Implement verified Mini App customer resolution and active
   administrator authorization helpers in `tgcloud/lib/auth.js`, using
   `ctx.initData.user.id` and Administrator.telegram_id /
   Administrator.is_active from `data-model.md`
-- [ ] T009 Verify that the documented SDK supports the selected single-row
+- [ ] [T009](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/10) Verify that the documented SDK supports the selected single-row
   atomic order insert and document the limitation against multi-row
   transactions in `docs/specifications/001-shopping-flow/research.md`
-- [ ] T010 Review the schema diff and migration/recovery approach in
+- [ ] [T010](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/11) Review the schema diff and migration/recovery approach in
   `docs/specifications/001-shopping-flow/quickstart.md` before any
   `tgcloud migrate` command
 
@@ -92,23 +97,23 @@ endpoint returns only the published product and its complete card data.
 
 ### Implementation
 
-- [ ] T011 [P] [US1] Implement published-product queries and product-card
+- [ ] [T011](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/12) [P] [US1] Implement published-product queries and product-card
   mapping in `tgcloud/lib/catalog.js` for Product.name,
   Product.description, Product.images, Product.price_kzt,
   Product.attributes, Product.is_published, and Product.availability_status from
   `data-model.md`; support the `in_stock` catalog filter
-- [ ] T012 [US1] Implement the Mini App `catalog` endpoint contract in
+- [ ] [T012](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/13) [US1] Implement the Mini App `catalog` endpoint contract in
   `tgcloud/endpoints/catalog.js`, deriving the caller from verified init data
   and returning the shapes in `contracts/catalog.md`
-- [ ] T013 [US1] Add localized not-found and hidden-product handling to
+- [ ] [T013](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/14) [US1] Add localized not-found and hidden-product handling to
   `tgcloud/endpoints/catalog.js` using `tgcloud/lib/validation.js` and
   `tgcloud/lib/localization.js`
-- [ ] T014 [US1] Implement authorized catalog create, edit, publish, and hide
+- [ ] [T014](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/15) [US1] Implement authorized catalog create, edit, publish, and hide
   command handling in `tgcloud/handlers/message.js` and
   `tgcloud/lib/catalog.js`, enforcing Administrator.telegram_id and
   Administrator.is_active from `data-model.md`; store only external image
   URL/key and metadata in Product.images, with optional Telegram file_id
-- [ ] T015 [US1] Run the catalog scenarios in
+- [ ] [T015](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/16) [US1] Run the catalog scenarios in
   `docs/specifications/001-shopping-flow/quickstart.md` and verify that
   unauthorized users receive no administrative catalog data and that the
   `in_stock` filter returns only published available products
@@ -126,20 +131,20 @@ change, and cannot submit a hidden product.
 
 ### Implementation
 
-- [ ] T016 [P] [US2] Implement customer/cart ownership queries and cart item
+- [ ] [T016](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/17) [P] [US2] Implement customer/cart ownership queries and cart item
   mutations in `tgcloud/lib/cart.js` for Cart.customer_id,
   CartItem.product_id, CartItem.quantity, and the unique cart/product pair
   from `data-model.md`
-- [ ] T017 [US2] Implement cart total calculation from current Product.price_kzt
+- [ ] [T017](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/18) [US2] Implement cart total calculation from current Product.price_kzt
   and Product.is_published in `tgcloud/lib/cart.js`, never treating a client
   total as order truth
-- [ ] T018 [US2] Implement the Mini App `cart` endpoint contract in
+- [ ] [T018](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/19) [US2] Implement the Mini App `cart` endpoint contract in
   `tgcloud/endpoints/cart.js` using the operations and response shape in
   `contracts/cart.md`
-- [ ] T019 [US2] Reject invalid quantities and newly adding hidden products in
+- [ ] [T019](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/20) [US2] Reject invalid quantities and newly adding hidden products in
   `tgcloud/endpoints/cart.js` using CartItem.quantity and Product.is_published
   citations from `data-model.md`
-- [ ] T020 [US2] Run the cart scenarios in
+- [ ] [T020](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/21) [US2] Run the cart scenarios in
   `docs/specifications/001-shopping-flow/quickstart.md`, including a hidden
   item already present in a cart
 
@@ -157,31 +162,31 @@ returns the original order.
 
 ### Implementation
 
-- [ ] T021 [P] [US3] Implement order input normalization and fulfilment
+- [ ] [T021](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/22) [P] [US3] Implement order input normalization and fulfilment
   validation in `tgcloud/lib/orders.js` for Customer.phone,
   Customer.phone_consent_source, Customer.language,
   Order.fulfilment_type, Order.submission_id, and delivery address/comment
   rules from `data-model.md`
-- [ ] T022 [US3] Implement current-product revalidation, immutable item
+- [ ] [T022](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/23) [US3] Implement current-product revalidation, immutable item
   snapshot construction, and KZT total calculation in
   `tgcloud/lib/orders.js` for Product.is_published, Product.price_kzt,
   Order.items_snapshot, and Order.total_kzt from
   `data-model.md`
-- [ ] T023 [US3] Implement atomic order creation and duplicate submission
+- [ ] [T023](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/24) [US3] Implement atomic order creation and duplicate submission
   handling in `tgcloud/lib/orders.js` for Order.customer_id,
   Order.order_id, Order.submission_id, Order.status, Order.created_at, and
   Order.items_snapshot from `data-model.md`, using the single-row insert
   strategy selected by T009
-- [ ] T024 [US3] Implement the Mini App `orders` endpoint contract in
+- [ ] [T024](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/25) [US3] Implement the Mini App `orders` endpoint contract in
   `tgcloud/endpoints/orders.js` with the success and EndpointError shapes in
   `contracts/order.md`
-- [ ] T025 [US3] Persist the order before any external Telegram API call and
+- [ ] [T025](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/26) [US3] Persist the order before any external Telegram API call and
   create durable notification records for each active administrator in
   `tgcloud/lib/orders.js` for NotificationDelivery.order_id,
   NotificationDelivery.administrator_telegram_id, and NotificationDelivery.status
   from
   `data-model.md`
-- [ ] T026 [US3] Run order validation scenarios from
+- [ ] [T026](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/27) [US3] Run order validation scenarios from
   `docs/specifications/001-shopping-flow/quickstart.md` for empty carts,
   hidden products, changed prices, invalid phones, missing delivery address,
   pickup, delivery, and repeated submission IDs
@@ -190,13 +195,13 @@ returns the original order.
 
 ### Extension contracts
 
-- [ ] T027 [P] [US3] Define the payment-provider extension interface and
+- [ ] [T027](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/28) [P] [US3] Define the payment-provider extension interface and
   compatibility examples in
   `docs/specifications/001-shopping-flow/contracts/payment-provider.md`
-- [ ] T028 [P] [US3] Define the order post-processor extension interface and
+- [ ] [T028](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/29) [P] [US3] Define the order post-processor extension interface and
   retry-safety examples in
   `docs/specifications/001-shopping-flow/contracts/post-processor.md`
-- [ ] T029 [US3] Add contract compatibility checks for payment-provider and
+- [ ] [T029](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/30) [US3] Add contract compatibility checks for payment-provider and
   post-processor extensions to
   `docs/specifications/001-shopping-flow/quickstart.md` without implementing
   payment collection or external fulfillment
@@ -212,28 +217,28 @@ invalid transition produce no protected write.
 
 ### Implementation
 
-- [ ] T030 [P] [US4] Implement centralized administrator command parsing and
+- [ ] [T030](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/31) [P] [US4] Implement centralized administrator command parsing and
   refusal behavior in `tgcloud/handlers/message.js` using
   Administrator.telegram_id and Administrator.is_active from `data-model.md`
-- [ ] T031 [US4] Implement callback acknowledgement and action routing in
+- [ ] [T031](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/32) [US4] Implement callback acknowledgement and action routing in
   `tgcloud/handlers/callback_query.js`, delegating all mutations to shared
   `tgcloud/lib/` modules
-- [ ] T032 [US4] Implement order status transition validation and history writes
+- [ ] [T032](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/33) [US4] Implement order status transition validation and history writes
   in `tgcloud/lib/orders.js` for Order.status and OrderStatusHistory.order_id,
   OrderStatusHistory.previous_status, OrderStatusHistory.next_status,
   OrderStatusHistory.actor_telegram_id, OrderStatusHistory.reason,
   OrderStatusHistory.created_at, and Order.status from
   `data-model.md`; use awaited separate writes with a compensating status
   update when history persistence fails, and emit a categorized recovery log
-- [ ] T033 [US4] Implement administrator order-status commands and localized
+- [ ] [T033](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/34) [US4] Implement administrator order-status commands and localized
   confirmations in `tgcloud/handlers/message.js` according to
   `contracts/admin.md`
-- [ ] T034 [US4] Reject completed-order mutations and all invalid transitions
+- [ ] [T034](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/35) [US4] Reject completed-order mutations and all invalid transitions
   without a database write in `tgcloud/lib/orders.js`, preserving the terminal
   Order.status invariant from `data-model.md`; return
   `STATUS_PERSISTENCE_FAILED` when compensation cannot restore a consistent
   order/history state
-- [ ] T035 [US4] Run administrator authorization and status-transition
+- [ ] [T035](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/36) [US4] Run administrator authorization and status-transition
   scenarios from `docs/specifications/001-shopping-flow/quickstart.md`,
   including partial permissions and terminal orders
 
@@ -250,21 +255,21 @@ order, and the administrator retry command can reprocess failures.
 
 ### Implementation
 
-- [ ] T036 [P] [US5] Implement localized fulfilment notification rendering in
+- [ ] [T036](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/37) [P] [US5] Implement localized fulfilment notification rendering in
   `tgcloud/lib/notifications.js` from the immutable Order.items_snapshot,
   using Order.total_kzt, Order.fulfilment_type, Customer.phone, and
   NotificationDelivery data-model fields
-- [ ] T037 [US5] Implement Telegram delivery and categorized Bot API failure
+- [ ] [T037](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/38) [US5] Implement Telegram delivery and categorized Bot API failure
   handling in `tgcloud/lib/notifications.js`, recording
   NotificationDelivery.status, NotificationDelivery.attempt_count,
   NotificationDelivery.last_error, NotificationDelivery.sent_at,
   NotificationDelivery.updated_at, and NotificationDelivery.next_attempt_at from
   `data-model.md`
-- [ ] T038 [US5] After T037, implement administrator-triggered notification retry in
+- [ ] [T038](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/39) [US5] After T037, implement administrator-triggered notification retry in
   `tgcloud/handlers/message.js` and `tgcloud/lib/notifications.js`, selecting
   failed NotificationDelivery records and honoring retry metadata without
   exposing customer payloads in logs
-- [ ] T039 [US5] Verify per-administrator partial success, retry behavior,
+- [ ] [T039](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/40) [US5] Verify per-administrator partial success, retry behavior,
   localized output, privacy redaction, and functional notification delivery;
   defer statistical 95% measurement to the later load-validation stage
   using `docs/specifications/001-shopping-flow/quickstart.md`
@@ -277,17 +282,17 @@ demonstrable.
 **Purpose**: Validate the complete MVP against the specification and release
 controls.
 
-- [ ] T040 [P] Update `docs/specifications/001-shopping-flow/quickstart.md`
+- [ ] [T040](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/41) [P] Update `docs/specifications/001-shopping-flow/quickstart.md`
   with the final module names, runtime commands, expected errors, and any
   serverless-token prerequisites discovered during implementation
-- [ ] T041 [P] Review every deployed import and database terminal operation in
+- [ ] [T041](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/42) [P] Review every deployed import and database terminal operation in
   `tgcloud/` for SDK-only imports, `.js` relative imports, and `await` usage
-- [ ] T042 Run the complete quickstart validation, `node --check` for every
+- [ ] [T042](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/43) Run the complete quickstart validation, `node --check` for every
   deployed module, `git diff --check`, and a secret/log redaction review
-- [ ] T043 Review schema changes and migration/recovery state, then document
+- [ ] [T043](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/44) Review schema changes and migration/recovery state, then document
   the approved `tgcloud push` and separate `tgcloud migrate` sequence in
   `docs/specifications/001-shopping-flow/quickstart.md`
-- [ ] T044 Run `/speckit-converge` after implementation and resolve every
+- [ ] [T044](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/45) Run `/speckit-converge` after implementation and resolve every
   remaining specification, contract, or validation gap before release
 
 ## Dependencies and Execution Order
