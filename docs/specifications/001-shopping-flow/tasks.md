@@ -112,7 +112,9 @@ endpoint returns only the published product and its complete card data.
   command handling in `tgcloud/handlers/message.js` and
   `tgcloud/lib/catalog.js`, enforcing Administrator.telegram_id and
   Administrator.is_active from `data-model.md`; store only external image
-  URL/key and metadata in Product.images, with optional Telegram file_id
+  URL/key and metadata in Product.images, with optional Telegram file_id.
+  The MVP accepts a pre-existing HTTPS URL or storage key and does not upload
+  image bytes or select/configure an object-storage provider.
 - [ ] [T015](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/16) [US1] Run the catalog scenarios in
   `docs/specifications/001-shopping-flow/quickstart.md` and verify that
   unauthorized users receive no administrative catalog data and that the

@@ -83,6 +83,7 @@ docs/specifications/001-shopping-flow/
 ├── research.md
 ├── data-model.md
 ├── quickstart.md
+├── procedure-flow.md
 ├── contracts/
 │   ├── catalog.md
 │   ├── cart.md
@@ -92,6 +93,10 @@ docs/specifications/001-shopping-flow/
 │   └── post-processor.md
 └── tasks.md              # Created by /speckit-tasks
 ```
+
+`procedure-flow.md` is the procedure and contract map for the feature. It
+connects transport adapters, shared modules, persistence operations, failure
+paths, and the invariants that implementation and validation must preserve.
 
 ### Source Code
 

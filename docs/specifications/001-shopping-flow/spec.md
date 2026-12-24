@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-20
 
-**Status**: Draft
+**Status**: Approved
 
 **Input**: Telegram Serverless shop MVP: catalog, cart, order creation without
 payment, and administrator notification, with extension points for payment and
