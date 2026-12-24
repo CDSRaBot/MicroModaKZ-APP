@@ -44,7 +44,8 @@ complete and the schema review has passed.
   Customer.updated_at, Administrator.telegram_id, Administrator.is_active,
   Administrator.created_at, Administrator.updated_at, Product.id, Product.name,
   Product.description, Product.images, Product.price_kzt,
-  Product.attributes, Product.is_published, Product.created_at,
+  Product.attributes, Product.is_published, Product.availability_status,
+  Product.created_at,
   Product.updated_at, Cart.customer_id, Cart.updated_at, CartItem.cart_id,
   CartItem.product_id, CartItem.quantity, Order.customer_id,
   Order.submission_id, Order.status, Order.fulfilment_type, Order.total_kzt,
@@ -60,7 +61,7 @@ complete and the schema review has passed.
   specified in `data-model.md`
 - [ ] T005 Implement trust-boundary validation and stable categorized errors in
   `tgcloud/lib/validation.js` for Customer.phone, Customer.phone_consent_source,
-  Customer.language,
+  Customer.language, Product.images,
   Product.id, Product.price_kzt, CartItem.quantity, Order.fulfilment_type,
   Order.submission_id, and delivery address rules from `data-model.md`
 - [ ] T006 [P] Implement locale selection, three-language system messages,
@@ -94,7 +95,8 @@ endpoint returns only the published product and its complete card data.
 - [ ] T011 [P] [US1] Implement published-product queries and product-card
   mapping in `tgcloud/lib/catalog.js` for Product.name,
   Product.description, Product.images, Product.price_kzt,
-  Product.attributes, and Product.is_published from `data-model.md`
+  Product.attributes, Product.is_published, and Product.availability_status from
+  `data-model.md`; support the `in_stock` catalog filter
 - [ ] T012 [US1] Implement the Mini App `catalog` endpoint contract in
   `tgcloud/endpoints/catalog.js`, deriving the caller from verified init data
   and returning the shapes in `contracts/catalog.md`
@@ -104,10 +106,12 @@ endpoint returns only the published product and its complete card data.
 - [ ] T014 [US1] Implement authorized catalog create, edit, publish, and hide
   command handling in `tgcloud/handlers/message.js` and
   `tgcloud/lib/catalog.js`, enforcing Administrator.telegram_id and
-  Administrator.is_active from `data-model.md`
+  Administrator.is_active from `data-model.md`; store only external image
+  URL/key and metadata in Product.images, with optional Telegram file_id
 - [ ] T015 [US1] Run the catalog scenarios in
   `docs/specifications/001-shopping-flow/quickstart.md` and verify that
-  unauthorized users receive no administrative catalog data
+  unauthorized users receive no administrative catalog data and that the
+  `in_stock` filter returns only published available products
 
 **Checkpoint**: Published catalog browsing and product administration are
 independently demonstrable.
@@ -219,13 +223,16 @@ invalid transition produce no protected write.
   OrderStatusHistory.previous_status, OrderStatusHistory.next_status,
   OrderStatusHistory.actor_telegram_id, OrderStatusHistory.reason,
   OrderStatusHistory.created_at, and Order.status from
-  `data-model.md`
+  `data-model.md`; use awaited separate writes with a compensating status
+  update when history persistence fails, and emit a categorized recovery log
 - [ ] T033 [US4] Implement administrator order-status commands and localized
   confirmations in `tgcloud/handlers/message.js` according to
   `contracts/admin.md`
 - [ ] T034 [US4] Reject completed-order mutations and all invalid transitions
   without a database write in `tgcloud/lib/orders.js`, preserving the terminal
-  Order.status invariant from `data-model.md`
+  Order.status invariant from `data-model.md`; return
+  `STATUS_PERSISTENCE_FAILED` when compensation cannot restore a consistent
+  order/history state
 - [ ] T035 [US4] Run administrator authorization and status-transition
   scenarios from `docs/specifications/001-shopping-flow/quickstart.md`,
   including partial permissions and terminal orders
@@ -253,7 +260,7 @@ order, and the administrator retry command can reprocess failures.
   NotificationDelivery.last_error, NotificationDelivery.sent_at,
   NotificationDelivery.updated_at, and NotificationDelivery.next_attempt_at from
   `data-model.md`
-- [ ] T038 [US5] Implement administrator-triggered notification retry in
+- [ ] T038 [US5] After T037, implement administrator-triggered notification retry in
   `tgcloud/handlers/message.js` and `tgcloud/lib/notifications.js`, selecting
   failed NotificationDelivery records and honoring retry metadata without
   exposing customer payloads in logs
@@ -319,7 +326,8 @@ US4 Administration ─────────> US5 Notifications
   foundation while T014 remains catalog-specific.
 - T027 and T028 can run in parallel; T033 and T034 can run in parallel after
   the order snapshot contract exists.
-- T037 and T038 can run in parallel during Polish.
+- T037 must complete the notification delivery state and retry metadata behavior
+  before T038 implements administrator-triggered retry.
 
 ## Parallel Example: User Story 1
 

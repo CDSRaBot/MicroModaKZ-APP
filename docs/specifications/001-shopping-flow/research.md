@@ -84,6 +84,22 @@ EAN-13 workflow.
 Order identifiers use opaque random text values and are independent of product
 EAN-13 identifiers.
 
+## Product image storage
+
+**Decision**: Store product image bytes in provider-neutral external object
+storage or a CDN. Store only URL/key and image metadata in the Serverless
+database, with an optional Telegram `file_id` for bot-side reuse.
+
+**Rationale**: The official Serverless SDK supports retrieving Telegram file
+bytes by `file_id`, but Mini App endpoints return JSON rather than arbitrary
+binary responses. The SDK does not mandate an object-storage provider, so the
+provider remains a deployment decision.
+
+**Alternatives considered**: A Serverless JSON/base64 proxy is unsuitable for
+catalog image delivery; static Mini App files are unsuitable for a growing
+catalog; Telegram-only storage is insufficient as the browser-facing image
+source.
+
 ## Platform invocation risk
 
 **Decision**: The MVP uses an administrator-triggered retry command as the

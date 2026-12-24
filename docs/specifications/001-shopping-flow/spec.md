@@ -19,11 +19,17 @@ order post-processing.
 - Q: Must product names and descriptions be stored in Kazakh, Russian, and English in the MVP? → A: Customer-facing UI and system messages support all three languages; product content uses one primary text variant and may gain translations later.
 - Q: How should repeated order submissions be handled after a double click or network retry? → A: Each submission uses a required `submission_id`; repeating the same key returns the original order result, while a new key may create a new order.
 - Q: Which phone format is valid for the MVP? → A: Kazakhstan numbers in international `+7XXXXXXXXXX` format; spaces, brackets, and hyphens may be normalized before storage.
-- Q: Which configured administrators should receive new-order notifications? → A: `is_active` controls notification delivery; inactive administrators remain configured for history and can be reactivated later.
-- Q: How should consent for sharing a phone number be recorded? → A: Accept either a verified Telegram contact-sharing event or explicit `phone_consent: true`; store the consent source without storing raw init data.
+- Q: Which configured administrators should receive new-order notifications? → A: The single `is_active` flag controls both administrative authorization and notification delivery; inactive administrators remain configured for history and can be reactivated later.
+- Q: How should consent for sharing a phone number be recorded? → A: Accept either a verified Telegram contact-sharing event or explicit consent represented by `phone_consent.confirmed = true`; require `phone_consent.source` to be `telegram_contact` or `explicit`, and store the consent source without storing raw init data.
 - Q: What public identifier format should products use? → A: Product identifiers are opaque EAN-13 codes; the default internal-use prefix is `200`, with country/company/product prefixes configurable.
 - Q: How should EAN-13 product identifiers be validated? → A: Accept only 13 digits with a valid check digit; validate the prefix against protected configuration.
 - Q: Should MVP validation use a fixed statistical sample for the 95% success criteria? → A: No fixed sample in MVP; validate functional outcomes now and defer statistical SLA measurement to a later load-validation stage.
+
+### Session 2026-12-21
+
+- Q: What should the separate “In stock” category mean in the catalog? → A: “In stock” is a separate availability status/filter; ordinary product categories are a later extension. In this MVP it means a published product available for ordering without quantitative stock tracking.
+- Q: At what stage should the product-card design be fixed? → A: Define the card data/API contract now; defer visual design, UI components, and responsive layout to a separate UI specification.
+- Q: Where should product photos be stored for the MVP? → A: Store photos in external object storage/CDN; keep only URL/key and metadata in Serverless storage, with an optional Telegram `file_id` for bot notifications. The Serverless SDK does not mandate a provider.
 
 ## User Scenarios & Testing
 
@@ -163,10 +169,17 @@ each configured administrator with `is_active = true`.
 
 ### Functional Requirements
 
-- **FR-001**: The system MUST show only published products to customers.
+- **FR-001**: The system MUST show only published products to customers and
+  expose an availability filter whose MVP “in_stock” state means published and
+  available for ordering without quantitative stock tracking.
 - **FR-002**: A product MUST support a stable opaque EAN-13 identity, name,
   description, images, price in whole KZT, publication state, and extensible
-  attributes.
+  attributes. The catalog card contract MUST define the returned field set and
+  field semantics before implementation.
+- **FR-022**: Product images MUST be stored outside the Serverless database in
+  external object storage or a CDN. The Product record MUST store only image
+  URL/key and non-sensitive metadata, with an optional Telegram `file_id` for
+  bot-side reuse.
 - **FR-005**: The system MUST accept product identifiers only when they contain
   13 digits, have a valid EAN-13 check digit, and use a prefix allowed by
   protected configuration.
@@ -174,9 +187,10 @@ each configured administrator with `is_active = true`.
   products in a personal cart.
 - **FR-004**: The system MUST recalculate cart totals after every cart change.
 - **FR-006**: The system MUST require a non-empty cart, a phone number obtained
-  through a verified Telegram contact-sharing event or explicit
-  `phone_consent: true`, and a fulfilment choice before creating an order. The
-  phone number MUST be a Kazakhstan number in normalized international
+  through a verified Telegram contact-sharing event or explicit consent with
+  `phone_consent.confirmed = true`, and a fulfilment choice before creating an
+  order. The `phone_consent.source` MUST be `telegram_contact` or `explicit`.
+  The phone number MUST be a Kazakhstan number in normalized international
   `+7XXXXXXXXXX` format, and the consent source MUST be stored.
 - **FR-007**: The system MUST require an address and optional comment when
   delivery is selected.
@@ -221,8 +235,9 @@ each configured administrator with `is_active = true`.
 - **Customer**: Telegram identity, optional username/display name, and
   consented normalized Kazakhstan phone number.
 - **Administrator**: configured Telegram ID with administrative access.
-- **Product**: published catalog item with price, media, publication state, and
-  extensible attributes. Product text uses one primary language in the MVP. A
+- **Product**: published catalog item with price, media, publication state,
+  availability status, and extensible attributes. Product text uses one primary
+  language in the MVP. Ordinary product categories are a later extension. A
   published product is available in the MVP.
 - **Cart**: customer-owned collection of product references and quantities.
 - **Order**: immutable purchase snapshot with customer, fulfilment data, total,
@@ -236,14 +251,17 @@ each configured administrator with `is_active = true`.
 
 ## Success Criteria
 
-- **SC-001**: A first-time customer can browse a product, add it to a cart,
-  select fulfilment, and submit a valid order in under 3 minutes.
-- **SC-002**: At least 95% of valid order submissions produce one and only one
-  retrievable order.
-- **SC-003**: At least 95% of successfully created orders produce an
-  administrator notification within 60 seconds.
-- **SC-004**: An administrator can complete a catalog change or order status
-  change using the documented Telegram flow in under 2 minutes.
+- **SC-001**: The MVP supports a complete first-time customer flow: browse a
+  product, add it to a cart, select fulfilment, and submit a valid order. The
+  under-3-minute target is deferred to post-MVP load and usability validation.
+- **SC-002**: The post-MVP validation target is that at least 95% of valid order
+  submissions produce one and only one retrievable order.
+- **SC-003**: The post-MVP validation target is that at least 95% of
+  successfully created orders produce an administrator notification within 60
+  seconds.
+- **SC-004**: The MVP provides a documented Telegram flow for completing a
+  catalog change or order status change. The under-2-minute target is deferred
+  to post-MVP load and usability validation.
 - **SC-005**: Unauthorized users receive no catalog-management or order-
   management data in 100% of tested authorization cases.
 - **SC-006**: At least 95% of tested invalid submissions receive an actionable
@@ -266,6 +284,11 @@ each configured administrator with `is_active = true`.
 - Payment collection, delivery pricing, and external delivery-provider
   integration are outside the MVP.
 - Product translations beyond the primary text variant are outside the MVP.
+- Visual product-card design, UI components, and responsive layout are outside
+  this backend MVP and require a separate UI specification.
+- Selection of a specific external object-storage provider and its upload
+  credentials is an implementation/deployment decision; the MVP contract must
+  remain provider-neutral.
 - Statistical measurement of the 95% order and notification thresholds is
   deferred to a later load-validation stage; MVP validation proves functional
   correctness and failure handling.

@@ -17,7 +17,8 @@ One customer owns one active cart and many orders.
 ## Administrator
 
 - `telegram_id`: required unique configured Telegram ID.
-- `is_active`: whether the ID can perform administrative actions.
+- `is_active`: whether the ID can perform administrative actions and receive
+  new-order notifications.
 - `created_at`, `updated_at`: timestamps.
 
 Administrator identity is protected configuration; no customer may edit it.
@@ -29,10 +30,20 @@ Administrator identity is protected configuration; no customer may edit it.
   country/company/product prefixes are configurable in protected configuration.
 - `name`: primary-language product name.
 - `description`: primary-language optional description.
-- `images`: JSON array of Telegram media references or URLs.
+- `images`: JSON array of image asset objects containing an external
+  exactly one of `url` or `storage_key`, MIME type, width, height, and optional
+  Telegram `file_id`; image bytes are not stored in the Serverless database.
+  `url` must be an absolute HTTPS URL. `storage_key` must be a non-empty
+  relative key without `..` path segments. MIME type must be
+  `image/jpeg`, `image/png`, or `image/webp`; width and height must be integers
+  from 1 through 10,000; and `file_id`, when present, must be non-empty.
 - `price_kzt`: non-negative integer price in whole KZT.
 - `attributes`: JSON object for extensible attributes.
-- `is_published`: publication state and MVP availability flag.
+- `is_published`: publication state and the source of the MVP `available`
+  output field. A published product is available for ordering.
+- `availability_status`: `in_stock` in the MVP; a separate catalog filter and
+  an extensible field for future availability states. It does not override
+  `is_published` when calculating `available`.
 - `created_at`, `updated_at`: timestamps.
 
 Products are never treated as quantitatively limited in this MVP.
@@ -58,7 +69,7 @@ from current published product prices and are never the source of order truth.
 - `items_snapshot`: immutable JSON array containing product ID, name,
   attributes, quantity, `unit_price_kzt`, and `line_total_kzt`;
 - `total_kzt` in whole KZT;
-- `created_at`, `updated_at`, and optional completion/cancellation timestamps.
+- `created_at` and `updated_at`.
 
 `OrderStatusHistory` contains:
 
@@ -96,6 +107,8 @@ in logs.
 
 - Published products are customer-visible and available; hidden products cannot
   enter a new order.
+- In the MVP, `available` is derived from `is_published`; `availability_status`
+  is not a second stored availability flag.
 - A cart quantity is a positive integer; no stock ceiling is applied.
 - Delivery requires a non-empty address; pickup does not.
 - An order is created only from a non-empty cart after product publication and

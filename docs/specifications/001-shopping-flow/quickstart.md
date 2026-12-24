@@ -52,6 +52,11 @@ Verify:
 8. Non-administrators cannot read or mutate catalog-management or order-status
    data.
 
+The MVP does not measure the under-3-minute customer-flow target or the
+under-2-minute administrator-flow target. Both timing targets, together with
+the 95% order and notification targets, require a separate post-MVP load and
+usability validation stage.
+
 ## Migration and deployment gate
 
 After schema review and approval:

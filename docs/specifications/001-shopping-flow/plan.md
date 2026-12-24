@@ -31,16 +31,18 @@ checks, and local static review; cloud runtime checks require serverless login
 
 **Project Type**: Serverless Telegram bot with Mini App API
 
-**Performance Goals**: 95% of valid orders produce exactly one retrievable
-order; 95% of successfully created orders notify administrators within 60
-seconds
+**Performance Goals**: Post-MVP validation targets are that 95% of valid orders
+produce exactly one retrievable order and 95% of successfully created orders
+notify administrators within 60 seconds. MVP validation covers functional
+correctness and does not claim statistical performance measurement.
 
 **Constraints**: No filesystem or npm imports at runtime; all DB calls awaited;
 no foreign keys; verified `ctx.initData`; KZT; `Asia/Almaty`; no online payment
 or quantitative inventory in MVP
 
 **Scale/Scope**: One catalog, personal carts, unpaid orders, configured
-administrators, five primary user stories, three supported UI languages
+administrators, external image storage references, five primary user stories,
+three supported UI languages
 
 ## Constitution Check
 
@@ -102,7 +104,9 @@ tgcloud/
 │   ├── cart.js
 │   ├── orders.js
 │   ├── notifications.js
-│   └── localization.js
+│   ├── localization.js
+│   ├── auth.js
+│   └── logging.js
 ├── endpoints/
 │   ├── catalog.js
 │   ├── cart.js
