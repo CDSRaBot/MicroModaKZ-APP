@@ -62,7 +62,8 @@ from current published product prices and are never the source of order truth.
 - stable public opaque random text `order_id`; it must not expose sequential
   database identity or order volume;
 - `customer_id`;
-- required unique `submission_id` scoped to the customer;
+- required `submission_id` scoped to the customer; the pair
+  `(customer_id, submission_id)` has a database-enforced unique constraint;
 - `status`: `created`, `confirmed`, `completed`, or `cancelled`;
 - `fulfilment_type`: `pickup` or `delivery`;
 - normalized phone and delivery address/comment snapshot;

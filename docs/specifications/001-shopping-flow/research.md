@@ -6,9 +6,13 @@
 relative project modules with `.js` extensions. Use endpoints for Mini App
 calls and handlers for Telegram updates.
 
-**Rationale**: The runtime has no filesystem or npm package access. Verified
-`ctx.initData` is the trust boundary for Mini App user identity, while
-administrator handlers must enforce configured Telegram IDs.
+**Rationale**: The runtime has no filesystem or npm package access. The
+platform supplies `ctx.initData` only after verifying Telegram Mini App init
+data; application code must treat it as a trusted platform boundary, reject
+missing or malformed identity, and never accept a client-supplied user ID.
+Freshness and replay handling are platform responsibilities and must be
+verified during runtime validation. Administrator handlers must additionally
+enforce configured Telegram IDs.
 
 **Alternatives considered**: A conventional Node server or shared frontend
 imports were rejected because they are unavailable to the serverless runtime.
@@ -30,13 +34,17 @@ were rejected by platform constraints.
 ## Order idempotency and atomicity
 
 **Decision**: Require a client-generated `submission_id` scoped to the
-customer and enforce a unique lookup before creating an order. Re-read
+customer and enforce a database-level composite unique constraint on
+`(customer_id, submission_id)`. A uniqueness conflict is handled as an
+idempotent replay by retrieving and returning the existing order. Re-read
 published products and prices immediately before creating an immutable JSON
 items snapshot stored in the single Order row. Create notification records only
 after the order insert succeeds.
 
 **Rationale**: Client-side button disabling cannot protect against retries,
-timeouts, or duplicate requests. Client prices and cart totals are untrusted.
+timeouts, duplicate requests, or concurrent submissions. The composite
+constraint closes the lookup-before-insert race. Client prices and cart totals
+are untrusted.
 
 **Alternatives considered**: Time-window matching and client-only locking were
 rejected because they can merge legitimate orders or miss retries. Separate

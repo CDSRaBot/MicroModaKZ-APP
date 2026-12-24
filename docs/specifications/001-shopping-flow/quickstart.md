@@ -34,6 +34,12 @@ Use `npx tgcloud run` with the module names from the contracts. Example:
 npx tgcloud run endpoints/catalog '{}' --ctx '{ initData: { user: { id: 1001 } } }'
 ```
 
+The `--ctx` fixture represents context already verified by the Telegram
+Serverless platform; it is not a client-supplied identity and must not be used
+as evidence that application code can trust an arbitrary `user.id`. Runtime
+validation MUST also cover missing or malformed `ctx.initData.user` and verify
+the platform's freshness/replay guarantees.
+
 Verify:
 
 1. Published products are returned; hidden products are absent.

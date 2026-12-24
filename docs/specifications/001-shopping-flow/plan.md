@@ -89,6 +89,7 @@ docs/specifications/001-shopping-flow/
 │   ├── cart.md
 │   ├── order.md
 │   ├── admin.md
+│   ├── auth.md
 │   ├── payment-provider.md
 │   └── post-processor.md
 └── tasks.md              # Created by /speckit-tasks
@@ -97,6 +98,8 @@ docs/specifications/001-shopping-flow/
 `procedure-flow.md` is the procedure and contract map for the feature. It
 connects transport adapters, shared modules, persistence operations, failure
 paths, and the invariants that implementation and validation must preserve.
+`contracts/auth.md` defines the verified identity and authorization boundary
+shared by customer endpoints and administrator handlers.
 
 ### Source Code
 

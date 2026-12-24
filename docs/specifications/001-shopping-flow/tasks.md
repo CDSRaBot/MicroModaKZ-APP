@@ -55,6 +55,8 @@ complete and the schema review has passed.
   CartItem.product_id, CartItem.quantity, Order.customer_id,
   Order.submission_id, Order.status, Order.fulfilment_type, Order.total_kzt,
   Order.order_id, Order.created_at, Order.updated_at, Order.items_snapshot,
+  including the database-enforced unique index on
+  `(Order.customer_id, Order.submission_id)`,
   OrderStatusHistory.order_id,
   OrderStatusHistory.previous_status, OrderStatusHistory.next_status,
   OrderStatusHistory.actor_telegram_id, OrderStatusHistory.reason,
@@ -78,11 +80,15 @@ complete and the schema review has passed.
   unnecessary customer or order payloads
 - [ ] [T008](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/9) Implement verified Mini App customer resolution and active
   administrator authorization helpers in `tgcloud/lib/auth.js`, using
-  `ctx.initData.user.id` and Administrator.telegram_id /
-  Administrator.is_active from `data-model.md`
+  platform-verified `ctx.initData.user.id` and
+  Administrator.telegram_id / Administrator.is_active from `data-model.md`;
+  reject missing or malformed verified identity and never accept a
+  client-supplied user ID
 - [ ] [T009](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/10) Verify that the documented SDK supports the selected single-row
-  atomic order insert and document the limitation against multi-row
-  transactions in `docs/specifications/001-shopping-flow/research.md`
+  atomic order insert, the database-enforced unique index on
+  `(customer_id, submission_id)`, and uniqueness-conflict replay handling;
+  document the limitation against multi-row transactions in
+  `docs/specifications/001-shopping-flow/research.md`
 - [ ] [T010](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/11) Review the schema diff and migration/recovery approach in
   `docs/specifications/001-shopping-flow/quickstart.md` before any
   `tgcloud migrate` command
@@ -178,7 +184,8 @@ returns the original order.
   handling in `tgcloud/lib/orders.js` for Order.customer_id,
   Order.order_id, Order.submission_id, Order.status, Order.created_at, and
   Order.items_snapshot from `data-model.md`, using the single-row insert
-  strategy selected by T009
+  strategy selected by T009; handle the composite uniqueness conflict by
+  retrieving and returning the existing customer-scoped order
 - [ ] [T024](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/25) [US3] Implement the Mini App `orders` endpoint contract in
   `tgcloud/endpoints/orders.js` with the success and EndpointError shapes in
   `contracts/order.md`
@@ -290,7 +297,8 @@ controls.
 - [ ] [T041](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/42) [P] Review every deployed import and database terminal operation in
   `tgcloud/` for SDK-only imports, `.js` relative imports, and `await` usage
 - [ ] [T042](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/43) Run the complete quickstart validation, `node --check` for every
-  deployed module, `git diff --check`, and a secret/log redaction review
+  deployed module, `git diff --check`, a security review follow-up, and a
+  secret/log redaction review
 - [ ] [T043](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/44) Review schema changes and migration/recovery state, then document
   the approved `tgcloud push` and separate `tgcloud migrate` sequence in
   `docs/specifications/001-shopping-flow/quickstart.md`
