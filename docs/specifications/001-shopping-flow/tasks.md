@@ -26,13 +26,13 @@ project decisions remain in the specification and contracts.
 **Purpose**: Create the deployed module layout without changing runtime
 behavior.
 
-- [ ] [T001](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/2) Create the planned `tgcloud/lib/`, `tgcloud/endpoints/`, and
+- [x] [T001](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/2) Create the planned `tgcloud/lib/`, `tgcloud/endpoints/`, and
   `tgcloud/handlers/` module files with `.js` extensions, preserving the
   existing `tgcloud/handlers/message.js` entry point
-- [ ] [T002](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/3) [P] Add a shared module boundary checklist to
+- [x] [T002](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/3) [P] Add a shared module boundary checklist to
   `docs/specifications/001-shopping-flow/quickstart.md` covering SDK-only
   imports, `.js` relative imports, and awaited database operations
-- [ ] [T003](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/4) [P] Add a feature validation fixture outline to
+- [x] [T003](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/4) [P] Add a feature validation fixture outline to
   `docs/specifications/001-shopping-flow/quickstart.md` for a test customer,
   two administrators, published products, and a hidden product
 
@@ -44,7 +44,7 @@ logging primitives required by every user story.
 **Checkpoint**: No user story implementation begins until this phase is
 complete and the schema review has passed.
 
-- [ ] [T004](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/5) Define the named SQLite tables, indexes, checks, timestamps, and
+- [x] [T004](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/5) Define the named SQLite tables, indexes, checks, timestamps, and
   logical relationships in `tgcloud/schema.js` for Customer.id,
   Customer.telegram_id, Customer.username, Customer.display_name,
   Customer.phone, Customer.phone_consent_source, Customer.language, Customer.created_at,
@@ -68,19 +68,19 @@ complete and the schema review has passed.
   NotificationDelivery.last_error, NotificationDelivery.sent_at,
   NotificationDelivery.created_at, and NotificationDelivery.updated_at as
   specified in `data-model.md`
-- [ ] [T005](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/6) Implement trust-boundary validation and stable categorized errors in
+- [x] [T005](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/6) Implement trust-boundary validation and stable categorized errors in
   `tgcloud/lib/validation.js` for Customer.phone, Customer.phone_consent_source,
   Customer.language, Product.images,
   Product.id, Product.price_kzt, CartItem.quantity, Order.fulfilment_type,
   Order.submission_id, and delivery address rules from `data-model.md`
-- [ ] [T006](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/7) [P] Implement locale selection, three-language system messages,
+- [x] [T006](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/7) [P] Implement locale selection, three-language system messages,
   `Asia/Almaty` display formatting, and primary-language product text handling
   in `tgcloud/lib/localization.js` for Product.name, Product.description, and
   Customer.language from `data-model.md`
-- [ ] [T007](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/8) [P] Implement structured redacted logging with correlation IDs in
+- [x] [T007](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/8) [P] Implement structured redacted logging with correlation IDs in
   `tgcloud/lib/logging.js`, excluding raw init data, tokens, credentials, and
   unnecessary customer or order payloads
-- [ ] [T008](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/9) Implement verified Mini App customer resolution and active
+- [x] [T008](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/9) Implement verified Mini App customer resolution and active
   administrator authorization helpers in `tgcloud/lib/auth.js`, using
   platform-verified `ctx.initData.user.id` and
   Administrator.telegram_id / Administrator.is_active from `data-model.md`;

@@ -11,6 +11,34 @@ apply migrations or deploy code automatically.
 3. A test Telegram user, at least two configured administrator IDs, and test
    products.
 
+## Module boundary checklist
+
+Before accepting a deployed module, verify:
+
+- relative project imports use the `.js` extension;
+- runtime imports come only from `sdk`/`sdk/db` or project modules under
+  `tgcloud/`;
+- no runtime module imports npm packages, accesses the filesystem, or reads
+  local environment files;
+- every database terminal operation is awaited;
+- no foreign-key declaration is used; logical relationships are enforced by
+  application code;
+- endpoint functions receive `(input, ctx)` and derive identity from verified
+  `ctx.initData`.
+
+## Feature validation fixture outline
+
+Use a deterministic fixture for local contract and integration tests:
+
+- customer `telegram_id=1001` with `language=ru` and a consented phone;
+- active administrators `telegram_id=2001` and `telegram_id=2002`;
+- one published `in_stock` product with valid EAN-13 ID `2000000000008`;
+- one hidden product with a distinct valid EAN-13 ID;
+- an empty cart, a cart containing the published product, and a cart containing
+  a previously visible product that is now hidden;
+- a verified context fixture containing `ctx.initData.user.id=1001` and
+  malformed/missing identity variants for negative tests.
+
 ## Local test checks
 
 Local tests do not require a Telegram Serverless token, network access,
