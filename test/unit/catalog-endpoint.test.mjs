@@ -59,3 +59,11 @@ test('catalog endpoint validates product IDs and does not disclose hidden produc
     return true;
   });
 });
+
+test('default catalog endpoint preserves authentication failures for the platform', async () => {
+  await assert.rejects(catalogEndpoint({}), (error) => {
+    assert.equal(error.name, 'AuthError');
+    assert.equal(error.code, 'AUTHENTICATION_REQUIRED');
+    return true;
+  });
+});

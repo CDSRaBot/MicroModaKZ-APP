@@ -106,15 +106,15 @@ async function createRuntimeRepository() {
 
 async function toRuntimeError(error) {
   const { EndpointError } = await import('sdk');
-  if (error instanceof CatalogEndpointError || error?.code === 'AUTHENTICATION_REQUIRED' || error?.code === 'CUSTOMER_NOT_FOUND') {
+  if (error instanceof CatalogEndpointError) {
     return new EndpointError(error.description ?? error.message, { code: error.code, ...(error.parameters ?? {}) });
   }
   return error;
 }
 
 export default async function catalogEndpoint(input, ctx) {
+  getVerifiedTelegramId(ctx);
   try {
-    getVerifiedTelegramId(ctx);
     const repository = await createRuntimeRepository();
     return await createCatalogEndpoint({ repository })(input, ctx);
   } catch (error) {
