@@ -11,6 +11,20 @@ apply migrations or deploy code automatically.
 3. A test Telegram user, at least two configured administrator IDs, and test
    products.
 
+## Local test checks
+
+Local tests do not require a Telegram Serverless token, network access,
+credentials, or a configured database:
+
+```powershell
+npm test
+```
+
+The local suite is divided into unit, contract, and integration tests. It uses
+only deterministic fixtures and test doubles outside `tgcloud/`. Passing it is
+evidence for business rules and module contracts, not for platform-specific
+SDK or database behavior.
+
 ## Static checks
 
 From the repository root:
@@ -25,6 +39,10 @@ git diff --check
 
 Expected result: every deployed JavaScript module parses successfully and
 there are no whitespace errors.
+
+The local test suite and static checks are mandatory before opening a pull
+request. Runtime-only checks remain pending until Serverless access is
+available.
 
 ## Runtime scenarios
 

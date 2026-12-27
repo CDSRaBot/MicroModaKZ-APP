@@ -41,6 +41,9 @@ jobs:
           set -euo pipefail
           find tgcloud -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
 
+      - name: Run local test suite
+        run: npm test
+
       - name: Check whitespace errors
         run: git diff --check origin/main...HEAD
 
