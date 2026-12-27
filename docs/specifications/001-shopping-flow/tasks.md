@@ -11,8 +11,10 @@ description: "Implementation tasks for Shopping Flow MVP"
 **Prerequisites**: `plan.md`, `spec.md`, `research.md`, `data-model.md`,
 `contracts/`, and `quickstart.md`
 
-**Tests**: No separate test framework was requested in the specification.
-Validation tasks use the contract scenarios and `quickstart.md`.
+**Tests**: Local validation uses the Node.js built-in test runner with unit,
+contract, and deterministic integration tests outside `tgcloud/`. Runtime
+validation uses the contract scenarios and `quickstart.md`; platform checks
+requiring a Serverless token remain separate.
 
 **Execution tracking**: GitHub Issues linked below are the source of truth for
 task status, implementation progress, blockers, validation results, and related
@@ -305,6 +307,20 @@ controls.
 - [ ] [T044](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/45) Run `/speckit-converge` after implementation and resolve every
   remaining specification, contract, or validation gap before release
 
+## Phase 9: Local Test Foundation
+
+**Purpose**: Establish deterministic local evidence before a Telegram
+Serverless token is available. These tasks do not replace runtime validation
+for SDK, database, Bot API, migration, or webhook behavior.
+
+- [ ] [T045](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/51) [P] Add the Node.js built-in test runner, test directory conventions,
+  smoke test, and local/runtime validation boundary documentation
+- [ ] [T046](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/52) Add deterministic contract fixtures and assertions for the auth,
+  catalog, cart, and order input/output/error boundaries; depends on T045
+- [ ] [T047](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/53) Add local repository, Telegram API, logger, and notification doubles
+  and integration scenarios for the catalog-to-order vertical slice; depends
+  on T046
+
 ## Dependencies and Execution Order
 
 ### Phase Dependencies
@@ -313,6 +329,9 @@ controls.
 - Foundational (Phase 2) depends on Setup and blocks every user story.
 - User stories depend on Foundational and follow the dependency graph below.
 - Polish depends on all MVP user stories and completed runtime validation.
+- Local Test Foundation T045 has no Serverless prerequisite and should be
+  completed before T046; T047 depends on T046. Runtime-only limitations remain
+  explicitly pending until a token is available.
 
 ### User Story Dependency Graph
 
@@ -363,11 +382,12 @@ Task: T037 Implement Telegram delivery failure handling in the same module
 ### MVP First
 
 1. Complete Setup and Foundational phases.
-2. Implement US1 catalog and validate it independently.
-3. Implement US2 cart and validate it independently.
-4. Implement US3 order creation and validate idempotency and snapshots.
-5. Implement US4 administration and US5 notifications.
-6. Run Polish validation and `/speckit-converge`.
+2. Complete T045-T047 so every subsequent module has local validation seams.
+3. Implement US1 catalog and validate it independently.
+4. Implement US2 cart and validate it independently.
+5. Implement US3 order creation and validate idempotency and snapshots.
+6. Implement US4 administration and US5 notifications.
+7. Run Polish validation and `/speckit-converge`.
 
 ### Incremental Delivery
 

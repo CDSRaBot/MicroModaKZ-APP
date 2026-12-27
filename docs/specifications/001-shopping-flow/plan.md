@@ -24,8 +24,10 @@ shape.
 
 **Storage**: Telegram Serverless SQLite database via `tgcloud/schema.js`
 
-**Testing**: Focused `npx tgcloud run` scenarios, syntax checks, contract
-checks, and local static review; cloud runtime checks require serverless login
+**Testing**: Node.js built-in unit and contract tests, local integration tests
+with deterministic adapter doubles, syntax checks, focused `npx tgcloud run`
+scenarios, and local static review; cloud runtime checks require serverless
+login
 
 **Target Platform**: Telegram Serverless handlers/endpoints and Telegram Mini App
 
@@ -100,6 +102,19 @@ connects transport adapters, shared modules, persistence operations, failure
 paths, and the invariants that implementation and validation must preserve.
 `contracts/auth.md` defines the verified identity and authorization boundary
 shared by customer endpoints and administrator handlers.
+
+## Local testing boundary
+
+Tests under `test/` are local-only and must not import the Telegram Serverless
+SDK. Unit and contract tests cover pure validation, response/error shapes,
+trust-boundary inputs, state transitions, pricing snapshots, and idempotency
+semantics. Integration tests use deterministic in-memory repositories and
+adapter doubles for the database, Telegram API, logging, and notifications.
+
+These tests provide design and business-logic evidence without a Serverless
+token. They do not replace runtime evidence for SDK database behavior,
+database-enforced uniqueness under concurrency, platform-verified init data,
+Bot API delivery, migrations, or webhook behavior.
 
 ### Source Code
 
