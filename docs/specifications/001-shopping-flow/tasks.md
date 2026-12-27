@@ -186,8 +186,10 @@ returns the original order.
   handling in `tgcloud/lib/orders.js` for Order.customer_id,
   Order.order_id, Order.submission_id, Order.status, Order.created_at, and
   Order.items_snapshot from `data-model.md`, using the single-row insert
-  strategy selected by T009; handle the composite uniqueness conflict by
-  retrieving and returning the existing customer-scoped order
+  strategy selected by T009; replay a duplicate only after a documented
+  conflict-specific signal or runtime-confirmed lost uniqueness race proves
+  the conflict, otherwise preserve/propagate the original error and leave
+  replay behavior pending
 - [ ] [T024](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/25) [US3] Implement the Mini App `orders` endpoint contract in
   `tgcloud/endpoints/orders.js` with the success and EndpointError shapes in
   `contracts/order.md`

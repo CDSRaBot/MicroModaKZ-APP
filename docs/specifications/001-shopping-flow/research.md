@@ -35,11 +35,13 @@ were rejected by platform constraints.
 
 **Decision**: Require a client-generated `submission_id` scoped to the
 customer and enforce a database-level composite unique constraint on
-`(customer_id, submission_id)`. A uniqueness conflict is handled as an
-idempotent replay by retrieving and returning the existing order. Re-read
-published products and prices immediately before creating an immutable JSON
-items snapshot stored in the single Order row. Create notification records only
-after the order insert succeeds.
+`(customer_id, submission_id)`. A duplicate submission may be replayed only
+when a documented conflict-specific signal or a runtime-confirmed lost
+uniqueness race proves that the insert failed for that exact conflict.
+Otherwise preserve and propagate the original database error; replay behavior
+remains pending. Re-read published products and prices immediately before
+creating an immutable JSON items snapshot stored in the single Order row.
+Create notification records only after the order insert succeeds.
 
 **Rationale**: Client-side button disabling cannot protect against retries,
 timeouts, duplicate requests, or concurrent submissions. The composite
@@ -120,3 +122,22 @@ and reliability.
 
 **Alternatives considered**: Silent best-effort notification without durable
 state was rejected by FR-013.
+
+## Order insert and idempotency verification (T009)
+
+The current local SDK reference supports the order write shape needed by the
+contract, with important boundaries:
+
+| Requirement | Supported/documented semantics | Evidence and limitation |
+|---|---|---|
+| Single-row order insert | `db.insert(orders).values(row).run()` inserts one row; database terminal operations are asynchronous and must be awaited. | `docs/tgcloud-sdk.md`, `db.insert()` and query-builder sections. This is one database statement, not a transaction covering later writes. |
+| `(customer_id, submission_id)` uniqueness | A table callback may declare `uniqueIndex(name).on(t.customer_id, t.submission_id)`. The deployed schema declares `uidx_orders_customer_submission`. | `docs/tgcloud-sdk.md`, "Table-level constraints & indexes"; `tgcloud/schema.js`. The constraint is database-enforced after migration; local source inspection alone does not prove it exists in the live database. |
+| Uniqueness-conflict replay | The documented insert API supports an explicit conflict action, but the local reference does not document a uniqueness-specific error class or code. Until such an operation/error is documented, preserve the original insert error; do not treat a later row lookup as proof that the error was a uniqueness conflict. | A replay may return the existing row only when a documented conflict-specific signal, or a runtime-confirmed lost uniqueness race, proves that exact cause. The concurrent duplicate/replay test is pending a Serverless token. |
+| Multi-row atomicity | No transaction API is documented in the local SDK reference. | Do not assume that order insert, status history, or notification-delivery inserts commit or roll back together. Persist the Order first; perform dependent writes as recoverable follow-up work and record/reconcile partial failure. |
+
+The SDK reference also documents `onConflictDoUpdate`, but that is not used for
+order creation: silently updating an existing order could overwrite its
+immutable snapshot. A future proven replay path must return the existing row unchanged and must
+not create a second order or dependent notification set. This verification
+is documentation/static evidence only; no `tgcloud run`, `tgcloud migrate`, or
+`tgcloud push` result is claimed without a Serverless token.
