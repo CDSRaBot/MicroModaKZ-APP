@@ -1,0 +1,126 @@
+const SUPPORTED_LOCALES = Object.freeze(['kk', 'ru', 'en']);
+const DEFAULT_LOCALE = 'ru';
+const DISPLAY_TIME_ZONE = 'Asia/Almaty';
+
+const LOCALE_TAGS = Object.freeze({
+  kk: 'kk-KZ',
+  ru: 'ru-KZ',
+  en: 'en-US',
+});
+
+const SYSTEM_MESSAGES = Object.freeze({
+  ADMIN_NOT_AUTHORIZED: Object.freeze({
+    kk: 'Әкімші ретінде әрекет етуге рұқсат жоқ.',
+    ru: 'У вас нет прав администратора.',
+    en: 'You are not authorized as an administrator.',
+  }),
+  EMPTY_CART: Object.freeze({
+    kk: 'Себетіңіз бос.',
+    ru: 'Корзина пуста.',
+    en: 'Your cart is empty.',
+  }),
+  INVALID_DELIVERY_ADDRESS: Object.freeze({
+    kk: 'Жеткізу мекенжайы көрсетілмеген.',
+    ru: 'Укажите адрес доставки.',
+    en: 'Delivery address is required.',
+  }),
+  INVALID_INPUT: Object.freeze({
+    kk: 'Енгізілген деректерді тексеріңіз.',
+    ru: 'Проверьте введённые данные.',
+    en: 'Please check the submitted data.',
+  }),
+  INVALID_PHONE: Object.freeze({
+    kk: 'Телефон нөмірі жарамсыз.',
+    ru: 'Неверный номер телефона.',
+    en: 'The phone number is invalid.',
+  }),
+  ORDER_NOT_FOUND: Object.freeze({
+    kk: 'Тапсырыс табылмады.',
+    ru: 'Заказ не найден.',
+    en: 'Order not found.',
+  }),
+  PRODUCT_NOT_FOUND: Object.freeze({
+    kk: 'Тауар табылмады.',
+    ru: 'Товар не найден.',
+    en: 'Product not found.',
+  }),
+  PRODUCT_HIDDEN: Object.freeze({
+    kk: 'Бұл тауар қолжетімсіз.',
+    ru: 'Этот товар недоступен.',
+    en: 'This product is unavailable.',
+  }),
+  ORDER_CREATED: Object.freeze({
+    kk: 'Тапсырысыңыз қабылданды.',
+    ru: 'Ваш заказ принят.',
+    en: 'Your order has been received.',
+  }),
+});
+
+function normalizeLocale(value) {
+  if (typeof value !== 'string') return null;
+  const language = value.trim().toLowerCase().split(/[-_]/u, 1)[0];
+  return SUPPORTED_LOCALES.includes(language) ? language : null;
+}
+
+/**
+ * Select a supported locale. Explicit customer language wins; otherwise the
+ * first supported language in the preference list is used.
+ */
+export function selectLocale(language, preferences = []) {
+  const explicit = normalizeLocale(language);
+  if (explicit) return explicit;
+
+  const candidates = typeof preferences === 'string' ? [preferences] : preferences;
+  if (Array.isArray(candidates)) {
+    for (const candidate of candidates) {
+      const selected = normalizeLocale(candidate);
+      if (selected) return selected;
+    }
+  }
+  return DEFAULT_LOCALE;
+}
+
+export function getMessage(key, language, variables = {}) {
+  const locale = selectLocale(language);
+  const message = SYSTEM_MESSAGES[key]?.[locale] ?? SYSTEM_MESSAGES.INVALID_INPUT[locale];
+  return message.replace(/\{(\w+)\}/gu, (_, name) =>
+    Object.hasOwn(variables, name) ? String(variables[name]) : `{${name}}`,
+  );
+}
+
+export function formatDisplayTime(value, language, options = {}) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) throw new RangeError('Invalid date');
+
+  return new Intl.DateTimeFormat(LOCALE_TAGS[selectLocale(language)], {
+    ...options,
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    hourCycle: 'h23',
+    timeZone: DISPLAY_TIME_ZONE,
+  }).format(date);
+}
+
+export function getPrimaryProductText(product) {
+  if (!product || typeof product !== 'object') {
+    throw new TypeError('Product must be an object');
+  }
+  return {
+    name: product.name,
+    description: product.description ?? null,
+  };
+}
+
+export function localizeProduct(product) {
+  return {
+    ...product,
+    ...getPrimaryProductText(product),
+  };
+}
+
+export {
+  DEFAULT_LOCALE,
+  DISPLAY_TIME_ZONE,
+  SUPPORTED_LOCALES,
+  SYSTEM_MESSAGES,
+};
