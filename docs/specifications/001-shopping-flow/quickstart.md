@@ -32,6 +32,7 @@ From the repository root:
 ```powershell
 npm install
 node --check tgcloud/schema.js
+node --test test/schema.test.mjs
 Get-ChildItem tgcloud\lib,tgcloud\endpoints,tgcloud\handlers -Filter *.js -Recurse |
   ForEach-Object { node --check $_.FullName }
 git diff --check
