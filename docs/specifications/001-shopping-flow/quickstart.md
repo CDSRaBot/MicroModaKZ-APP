@@ -110,6 +110,56 @@ under-2-minute administrator-flow target. Both timing targets, together with
 the 95% order and notification targets, require a separate post-MVP load and
 usability validation stage.
 
+## Schema review and recovery gate (T010)
+
+Complete this review before any migration application command. The read-only
+`npx tgcloud migrate --dry-run` command is explicitly permitted during this
+review; record approval before any non-dry-run migration application command:
+
+1. Compare `tgcloud/schema.js` with `data-model.md` and the order contract.
+   Confirm that the named `orders` table contains the immutable snapshot and
+   required fulfilment/status fields; `order_id` is unique; and
+   `uidx_orders_customer_submission` covers exactly `(customer_id,
+   submission_id)`. Confirm the order checks for status, fulfilment type,
+   non-negative total, and delivery address are present.
+2. Review related indexes and checks for `customers`, `products`, `carts`,
+   `cart_items`, `order_status_history`, and `notification_deliveries`.
+   Confirm that logical relationships remain application-enforced because the
+   platform does not support usable foreign keys.
+3. Inspect the schema diff using the CLI's read-only mode:
+
+   ```powershell
+   npx tgcloud status
+   npx tgcloud migrate --dry-run
+   ```
+
+   Save the proposed changes and classify each as safe, warning, manual, or
+   undocumented. `npx tgcloud status` is an offline local check and may run
+   without Serverless access; the live `migrate --dry-run` diff requires cloud
+   access. The dry-run computes and displays the live diff but applies no
+   changes.
+4. Confirm the provider's recovery capabilities before applying anything.
+   The current SDK and CLI documentation do not document a database restore,
+   backup/export, or snapshot operation. Therefore restore is currently
+   unavailable/unverified, not an assumed migration prerequisite. Record the
+   provider's explicit capability and owner if a supported recovery mechanism
+   is supplied; otherwise block migration unless the manual-recovery gate in
+   step 5 is approved.
+5. Record the rollback/recovery plan. For additive changes, stop and use a
+   provider-confirmed restore only if one exists. For destructive or type
+   changes, do not rely on deleting a declaration: the SDK requires
+   `.deprecated('reason')` for drops and manual SQL for type changes. If restore
+   remains unavailable or unverified, use a reviewed forward repair or manual
+   SQL recovery procedure, with compatibility checks and a re-run of the
+   read-only diff and smoke checks. Never test rollback against production
+   without an approved recovery procedure.
+
+`npx tgcloud push` records/deploys the schema and reports what the database
+would change; it does not apply database changes. `npx tgcloud migrate` is a
+separate, interactive operation that applies the reviewed diff. A push is not
+approval to migrate, and a successful local parse or test is not evidence that
+cloud schema changes have been applied.
+
 ## Migration and deployment gate
 
 After schema review and approval:
@@ -121,5 +171,6 @@ npx tgcloud migrate
 npx tgcloud webhook
 ```
 
-`push` and `migrate` are separate controlled operations. Do not run the
-migration until the schema diff and rollback/recovery approach are reviewed.
+`push` and `migrate` are separate controlled operations. The dry-run is part of
+schema review; do not run a non-dry-run migration application command until the
+schema diff and rollback/recovery approach are reviewed and approved.
