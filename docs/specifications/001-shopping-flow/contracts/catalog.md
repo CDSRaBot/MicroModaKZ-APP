@@ -55,3 +55,12 @@ segments. Supported MIME types are `image/jpeg`, `image/png`, and
 
 Administrator catalog commands authenticate the sender Telegram ID against
 active administrators before parsing or executing a catalog mutation.
+
+## Errors and trust boundary
+
+The endpoint derives the caller only from verified `ctx.initData.user.id`; input
+identity fields (`customer_id`, `telegram_id`, and `user_id`, including camel-case
+variants) are rejected. Invalid `product_id` values return `INVALID_PRODUCT_ID`.
+A missing, unpublished, or unavailable product returns the localized
+`PRODUCT_NOT_FOUND` error and never includes product data, so hidden products
+cannot be distinguished from absent products by this endpoint.
