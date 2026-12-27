@@ -105,15 +105,15 @@ endpoint returns only the published product and its complete card data.
 
 ### Implementation
 
-- [ ] [T011](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/12) [P] [US1] Implement published-product queries and product-card
+- [x] [T011](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/12) [P] [US1] Implement published-product queries and product-card
   mapping in `tgcloud/lib/catalog.js` for Product.name,
   Product.description, Product.images, Product.price_kzt,
   Product.attributes, Product.is_published, and Product.availability_status from
   `data-model.md`; support the `in_stock` catalog filter
-- [ ] [T012](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/13) [US1] Implement the Mini App `catalog` endpoint contract in
+- [x] [T012](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/13) [US1] Implement the Mini App `catalog` endpoint contract in
   `tgcloud/endpoints/catalog.js`, deriving the caller from verified init data
   and returning the shapes in `contracts/catalog.md`
-- [ ] [T013](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/14) [US1] Add localized not-found and hidden-product handling to
+- [x] [T013](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/14) [US1] Add localized not-found and hidden-product handling to
   `tgcloud/endpoints/catalog.js` using `tgcloud/lib/validation.js` and
   `tgcloud/lib/localization.js`
 - [ ] [T014](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/15) [US1] Implement authorized catalog create, edit, publish, and hide
