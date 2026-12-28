@@ -42,7 +42,11 @@ records are retried through the administrator retry command in the MVP.
 }
 ```
 
-The same customer and `submission_id` return the original success output.
+The same customer and `submission_id` return the original success output only
+when the database reports a documented uniqueness conflict (or a runtime
+adapter explicitly marks the conflict). Other insert failures are propagated
+and are not converted into a replay by a lookup. Notification records are
+created only after a new order row is successfully inserted.
 Invalid input uses `EndpointError` with a stable error code and localized
 description; unexpected failures are logged and returned as generic platform
 errors.

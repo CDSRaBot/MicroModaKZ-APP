@@ -14,11 +14,6 @@ const SYSTEM_MESSAGES = Object.freeze({
     ru: 'У вас нет прав администратора.',
     en: 'You are not authorized as an administrator.',
   }),
-  EMPTY_CART: Object.freeze({
-    kk: 'Себетіңіз бос.',
-    ru: 'Корзина пуста.',
-    en: 'Your cart is empty.',
-  }),
   INVALID_DELIVERY_ADDRESS: Object.freeze({
     kk: 'Жеткізу мекенжайы көрсетілмеген.',
     ru: 'Укажите адрес доставки.',
@@ -28,6 +23,31 @@ const SYSTEM_MESSAGES = Object.freeze({
     kk: 'Енгізілген деректерді тексеріңіз.',
     ru: 'Проверьте введённые данные.',
     en: 'Please check the submitted data.',
+  }),
+  INVALID_PHONE_CONSENT: Object.freeze({
+    kk: 'Телефон нөмірін пайдалануға келісім беріңіз.',
+    ru: 'Подтвердите согласие на использование телефона.',
+    en: 'Confirm consent to use the phone number.',
+  }),
+  INVALID_FULFILMENT: Object.freeze({
+    kk: 'Жеткізу түрін тексеріңіз.',
+    ru: 'Проверьте способ получения заказа.',
+    en: 'Check the fulfilment type.',
+  }),
+  INVALID_SUBMISSION: Object.freeze({
+    kk: 'Тапсырыс кілті жарамсыз.',
+    ru: 'Неверный ключ заказа.',
+    en: 'The order submission key is invalid.',
+  }),
+  EMPTY_CART: Object.freeze({
+    kk: 'Себетіңіз бос.',
+    ru: 'Корзина пуста.',
+    en: 'Your cart is empty.',
+  }),
+  PRICE_CHANGED: Object.freeze({
+    kk: 'Тауар бағасы өзгерді.',
+    ru: 'Цена товара изменилась.',
+    en: 'A product price has changed.',
   }),
   INVALID_PHONE: Object.freeze({
     kk: 'Телефон нөмірі жарамсыз.',
