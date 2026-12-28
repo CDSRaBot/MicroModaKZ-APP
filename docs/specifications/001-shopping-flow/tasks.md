@@ -243,10 +243,10 @@ invalid transition produce no protected write.
   OrderStatusHistory.created_at, and Order.status from
   `data-model.md`; use awaited separate writes with a compensating status
   update when history persistence fails, and emit a categorized recovery log
-- [ ] [T033](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/34) [US4] Implement administrator order-status commands and localized
+- [X] [T033](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/34) [US4] Implement administrator order-status commands and localized
   confirmations in `tgcloud/handlers/message.js` according to
   `contracts/admin.md`
-- [ ] [T034](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/35) [US4] Reject completed-order mutations and all invalid transitions
+- [X] [T034](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/35) [US4] Reject completed-order mutations and all invalid transitions
   without a database write in `tgcloud/lib/orders.js`, preserving the terminal
   Order.status invariant from `data-model.md`; return
   `STATUS_PERSISTENCE_FAILED` when compensation cannot restore a consistent

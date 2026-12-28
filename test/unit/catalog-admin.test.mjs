@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CatalogError, createCatalogAdminService } from '../../tgcloud/lib/catalog.js';
-import { parseCatalogCommand } from '../../tgcloud/lib/catalog-commands.js';
+import { parseAdminCommand, parseCatalogCommand } from '../../tgcloud/lib/catalog-commands.js';
 
 const product = {
   id: '2000000000008',
@@ -79,4 +79,21 @@ test('handler command parser supports JSON and Telegram slash forms', () => {
   assert.equal(parseCatalogCommand('{"command":"order.status","order_id":"ord-1"}'), null);
   assert.equal(parseCatalogCommand('/catalog publish'), null);
   assert.equal(parseCatalogCommand('/status'), null);
+});
+
+test('administrator parser normalizes order status commands', () => {
+  assert.deepEqual(parseAdminCommand('/order status ord-1 confirmed Payment received'), {
+    command: 'order.status',
+    order_id: 'ord-1',
+    target_status: 'confirmed',
+    reason: 'Payment received',
+  });
+  assert.deepEqual(parseAdminCommand('{"command":"order.status","order_id":" ord-2 ","target_status":"cancelled"}'), {
+    command: 'order.status',
+    order_id: 'ord-2',
+    target_status: 'cancelled',
+    reason: null,
+  });
+  assert.equal(parseAdminCommand('/order status ord-3 unknown'), null);
+  assert.equal(parseAdminCommand('/order status ord-3'), null);
 });

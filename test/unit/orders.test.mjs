@@ -224,6 +224,28 @@ test('compensates order status when history persistence fails', async () => {
   assert.equal(repo.state.orders[0].status, 'created');
 });
 
+test('reports status persistence failure when compensation also fails', async () => {
+  const repo = repository();
+  repo.state.orders.push({ order_id: 'ord-unrecoverable', status: 'created' });
+  repo.findOrderById = async (orderId) => repo.state.orders.find((order) => order.order_id === orderId) ?? null;
+  let updateAttempts = 0;
+  repo.updateOrderStatus = async (orderId, status) => {
+    updateAttempts += 1;
+    if (updateAttempts === 2) throw new Error('compensation unavailable');
+    repo.state.orders.find((order) => order.order_id === orderId).status = status;
+  };
+  repo.insertOrderStatusHistory = async () => { throw new Error('history unavailable'); };
+  const logs = [];
+
+  await assert.rejects(
+    transitionOrderStatus(repo, 9001, { order_id: 'ord-unrecoverable', target_status: 'confirmed' }, {
+      logger: { error(event, fields) { logs.push({ event, fields }); } },
+    }),
+    { code: 'STATUS_PERSISTENCE_FAILED' },
+  );
+  assert.equal(logs[0].event, 'order_status_recovery_failed');
+});
+
 test('endpoint rejects client identity and returns localized stable errors', async () => {
   const endpoint = createOrderEndpoint({ repository: repository() });
   await assert.rejects(endpoint({ ...input(), telegram_id: 2 }, context), (error) => {
