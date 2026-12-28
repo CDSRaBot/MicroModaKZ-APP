@@ -208,10 +208,10 @@ returns the original order.
 
 ### Extension contracts
 
-- [ ] [T027](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/28) [P] [US3] Define the payment-provider extension interface and
+- [x] [T027](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/28) [P] [US3] Define the payment-provider extension interface and
   compatibility examples in
   `docs/specifications/001-shopping-flow/contracts/payment-provider.md`
-- [ ] [T028](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/29) [P] [US3] Define the order post-processor extension interface and
+- [x] [T028](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/29) [P] [US3] Define the order post-processor extension interface and
   retry-safety examples in
   `docs/specifications/001-shopping-flow/contracts/post-processor.md`
 - [ ] [T029](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/30) [US3] Add contract compatibility checks for payment-provider and
