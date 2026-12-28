@@ -141,17 +141,17 @@ change, and cannot submit a hidden product.
 
 ### Implementation
 
-- [ ] [T016](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/17) [P] [US2] Implement customer/cart ownership queries and cart item
+- [x] [T016](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/17) [P] [US2] Implement customer/cart ownership queries and cart item
   mutations in `tgcloud/lib/cart.js` for Cart.customer_id,
   CartItem.product_id, CartItem.quantity, and the unique cart/product pair
   from `data-model.md`
-- [ ] [T017](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/18) [US2] Implement cart total calculation from current Product.price_kzt
+- [x] [T017](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/18) [US2] Implement cart total calculation from current Product.price_kzt
   and Product.is_published in `tgcloud/lib/cart.js`, never treating a client
   total as order truth
-- [ ] [T018](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/19) [US2] Implement the Mini App `cart` endpoint contract in
+- [x] [T018](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/19) [US2] Implement the Mini App `cart` endpoint contract in
   `tgcloud/endpoints/cart.js` using the operations and response shape in
   `contracts/cart.md`
-- [ ] [T019](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/20) [US2] Reject invalid quantities and newly adding hidden products in
+- [x] [T019](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/20) [US2] Reject invalid quantities and newly adding hidden products in
   `tgcloud/endpoints/cart.js` using CartItem.quantity and Product.is_published
   citations from `data-model.md`
 - [ ] [T020](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/21) [US2] Run the cart scenarios in

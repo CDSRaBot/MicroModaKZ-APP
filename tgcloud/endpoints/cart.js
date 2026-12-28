@@ -1,1 +1,108 @@
-export default async function () {}
+import { getVerifiedTelegramId } from '../lib/auth.js';
+import { addCartItem, createCartService, getCart, removeCartItem, updateCartItem } from '../lib/cart.js';
+import { getMessage, selectLocale } from '../lib/localization.js';
+import { validateProductId, validateQuantity, ValidationError } from '../lib/validation.js';
+
+const ID_FIELDS = ['customer_id', 'telegram_id', 'user_id', 'customerId', 'telegramId', 'userId'];
+
+export class CartEndpointError extends Error {
+  constructor(code, description, parameters = {}) {
+    super(description);
+    this.name = 'CartEndpointError';
+    this.code = code;
+    this.description = description;
+    this.parameters = parameters;
+  }
+}
+
+function inputError(error) {
+  if (error instanceof ValidationError) {
+    return new CartEndpointError(error.code, error.message, { field: error.field });
+  }
+  return error;
+}
+
+function normalizeInput(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new CartEndpointError('INVALID_INPUT', 'Cart input is invalid.');
+  }
+  for (const field of ID_FIELDS) {
+    if (Object.hasOwn(input, field)) {
+      throw new CartEndpointError('INVALID_INPUT', 'Client identity must come from verified Telegram init data.', { field });
+    }
+  }
+  if (!['get', 'add', 'update', 'remove'].includes(input.operation)) {
+    throw new CartEndpointError('INVALID_OPERATION', 'Cart operation is invalid.', { field: 'operation' });
+  }
+  try {
+    if (input.operation !== 'get') validateProductId(input.product_id);
+    if (input.operation === 'add' || input.operation === 'update') validateQuantity(input.quantity);
+  } catch (error) {
+    throw inputError(error);
+  }
+  return input;
+}
+
+export function createCartEndpoint({ repository } = {}) {
+  return async function cartEndpoint(input = {}, ctx = {}) {
+    const telegramId = getVerifiedTelegramId(ctx);
+    const request = normalizeInput(input);
+    const language = selectLocale(request.language, [ctx.initData?.user?.language_code]);
+    if (!repository) throw new TypeError('Cart repository is required.');
+    try {
+      const service = createCartService(repository);
+      if (request.operation === 'get') return service.get(telegramId);
+      if (request.operation === 'add') return service.add(telegramId, request.product_id, request.quantity);
+      if (request.operation === 'update') return service.update(telegramId, request.product_id, request.quantity);
+      return service.remove(telegramId, request.product_id);
+    } catch (error) {
+      if (error instanceof CartEndpointError) throw error;
+      if (error.code === 'PRODUCT_HIDDEN') {
+        throw new CartEndpointError(error.code, getMessage('PRODUCT_HIDDEN', language), { field: 'product_id' });
+      }
+      if (error.code === 'PRODUCT_NOT_FOUND') {
+        throw new CartEndpointError(error.code, getMessage('PRODUCT_NOT_FOUND', language), { field: 'product_id' });
+      }
+      if (error.code === 'CUSTOMER_NOT_FOUND') {
+        throw new CartEndpointError(error.code, 'Customer is not available.');
+      }
+      throw error;
+    }
+  };
+}
+
+async function createRuntimeRepository() {
+  const { db, eq } = await import('sdk/db');
+  const { customers, carts, cart_items, products } = await import('../schema.js');
+  return {
+    findCustomerByTelegramId: (id) => db.select().from(customers).where(eq(customers.telegram_id, id)).get(),
+    findCartByCustomerId: (id) => db.select().from(carts).where(eq(carts.customer_id, id)).get(),
+    createCart: (row) => db.insert(carts).values(row).returning().get(),
+    findCartItemsByCartId: (id) => db.select().from(cart_items).where(eq(cart_items.cart_id, id)).all(),
+    findCartItem: (cartId, productId) => db.select().from(cart_items).where(eq(cart_items.cart_id, cartId)).all().then((rows) => rows.find((row) => row.product_id === productId) ?? null),
+    findProductById: (id) => db.select().from(products).where(eq(products.id, id)).get(),
+    upsertCartItem: async (row) => {
+      const current = await db.select().from(cart_items).where(eq(cart_items.cart_id, row.cart_id)).all();
+      const item = current.find((candidate) => candidate.product_id === row.product_id);
+      if (item) return db.update(cart_items).set({ quantity: row.quantity }).where(eq(cart_items.id, item.id)).run();
+      return db.insert(cart_items).values(row).run();
+    },
+    deleteCartItem: (cartId, productId) => db.select().from(cart_items).where(eq(cart_items.cart_id, cartId)).all().then(async (rows) => {
+      const item = rows.find((row) => row.product_id === productId);
+      if (item) await db.delete(cart_items).where(eq(cart_items.id, item.id)).run();
+    }),
+  };
+}
+
+export default async function cartEndpoint(input, ctx) {
+  getVerifiedTelegramId(ctx);
+  try {
+    return await createCartEndpoint({ repository: await createRuntimeRepository() })(input, ctx);
+  } catch (error) {
+    const { EndpointError } = await import('sdk');
+    if (error instanceof CartEndpointError) {
+      throw new EndpointError(error.description, { code: error.code, ...(error.parameters ?? {}) });
+    }
+    throw error;
+  }
+}
