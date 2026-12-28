@@ -15,7 +15,7 @@ const input = (type = 'pickup') => ({
 
 function repository({ items = [{ product_id: '2000000000008', quantity: 2 }], published = true, price = 1500 } = {}) {
   const state = {
-    customer: { id: 7, telegram_id: 1001 },
+    customer: { id: 7, telegram_id: 1001, phone: '+77009998877', phone_consent_source: 'explicit', language: 'ru' },
     cart: { id: 9, customer_id: 7 },
     items,
     products: [{ id: '2000000000008', name: 'Shirt', attributes: { size: 'M' }, price_kzt: price, is_published: published }],
@@ -79,6 +79,46 @@ test('rejects empty, hidden, invalid phone, and missing delivery address', async
   }), { code: 'INVALID_PHONE_CONSENT' });
 });
 
+test('does not mutate customer details when order validation fails', async () => {
+  for (const repo of [
+    repository({ items: [] }),
+    repository({ published: false }),
+    repository({ price: Number.MAX_SAFE_INTEGER }),
+  ]) {
+    if (repo.state.items.length) repo.state.items[0].quantity = 2;
+    const before = { ...repo.state.customer };
+    await assert.rejects(createOrderService(repo).create(1001, input()), /./);
+    assert.deepEqual(repo.state.customer, before);
+  }
+  const repo = repository();
+  const before = { ...repo.state.customer };
+  await assert.rejects(createOrderService(repo).create(1001, {
+    ...input('delivery'),
+    fulfilment: { type: 'delivery' },
+  }), { code: 'INVALID_DELIVERY_ADDRESS' });
+  assert.deepEqual(repo.state.customer, before);
+});
+
+test('uses shared submission ID boundaries and preserves order error fields', async () => {
+  const valid = repository();
+  const order = await createOrderService(valid, { idFactory: () => 'ord-boundary' }).create(1001, {
+    ...input(),
+    submission_id: 'a'.repeat(200),
+  });
+  assert.equal(order.submission_id, 'a'.repeat(200));
+
+  const invalid = repository();
+  await assert.rejects(createOrderService(invalid).create(1001, {
+    ...input(),
+    submission_id: 'a'.repeat(201),
+  }), (error) => {
+    assert.equal(error.code, 'INVALID_SUBMISSION');
+    assert.equal(error.field, 'submission_id');
+    return true;
+  });
+  assert.equal(invalid.state.customer.phone, '+77009998877');
+});
+
 test('rejects unsafe line totals instead of writing imprecise money', async () => {
   const repo = repository({ price: Number.MAX_SAFE_INTEGER });
   repo.state.items[0].quantity = 2;
@@ -89,10 +129,12 @@ test('replays only an explicit uniqueness conflict and does not duplicate notifi
   const repo = repository();
   const service = createOrderService(repo, { idFactory: () => 'ord-fixed' });
   const first = await service.create(1001, input());
-  const second = await service.create(1001, input());
+  const second = await service.create(1001, { ...input(), phone: '87009998877', language: 'kk' });
   assert.equal(second.order_id, first.order_id);
   assert.equal(repo.state.orders.length, 1);
   assert.equal(repo.state.notifications.length, 2);
+  assert.equal(repo.state.customer.phone, '+77001234567');
+  assert.equal(repo.state.customer.language, 'en');
 });
 
 test('endpoint rejects client identity and returns localized stable errors', async () => {
