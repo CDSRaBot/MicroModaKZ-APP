@@ -1,1 +1,201 @@
-export {};
+import { selectLocale } from './localization.js';
+
+const PHONE_RE = /^\+7\d{10}$/u;
+const FULFILMENT_TYPES = ['pickup', 'delivery'];
+
+export class OrderValidationError extends Error {
+  constructor(code, field) {
+    super(code);
+    this.name = 'OrderValidationError';
+    this.code = code;
+    this.field = field;
+  }
+}
+
+function required(repository, name) {
+  if (!repository || typeof repository[name] !== 'function') {
+    throw new TypeError(`Order repository must implement ${name}().`);
+  }
+  return repository[name].bind(repository);
+}
+
+function available(repository, names) {
+  const name = names.find((candidate) => typeof repository?.[candidate] === 'function');
+  if (!name) throw new TypeError(`Order repository must implement ${names.join(' or ')}().`);
+  return repository[name].bind(repository);
+}
+
+function normalizePhone(value) {
+  if (typeof value !== 'string') throw new OrderValidationError('INVALID_PHONE', 'phone');
+  const digits = value.replace(/[\s().-]/gu, '');
+  const normalized = digits.startsWith('8') && digits.length === 11
+    ? `+7${digits.slice(1)}`
+    : digits.startsWith('7') && digits.length === 11 ? `+${digits}` : digits;
+  if (!PHONE_RE.test(normalized)) throw new OrderValidationError('INVALID_PHONE', 'phone');
+  return normalized;
+}
+
+export function normalizeOrderInput(input = {}) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new OrderValidationError('INVALID_INPUT');
+  }
+  for (const field of ['customer_id', 'telegram_id', 'user_id', 'userId', 'telegramId']) {
+    if (Object.hasOwn(input, field)) throw new OrderValidationError('INVALID_INPUT', field);
+  }
+  if (typeof input.submission_id !== 'string' || !/^[\w-]{1,128}$/u.test(input.submission_id.trim())) {
+    throw new OrderValidationError('INVALID_SUBMISSION', 'submission_id');
+  }
+  const consent = input.phone_consent;
+  if (!consent || consent.confirmed !== true || consent.source !== 'explicit') {
+    throw new OrderValidationError('INVALID_PHONE_CONSENT', 'phone_consent');
+  }
+  const fulfilment = input.fulfilment;
+  if (!fulfilment || !FULFILMENT_TYPES.includes(fulfilment.type)) {
+    throw new OrderValidationError('INVALID_FULFILMENT', 'fulfilment.type');
+  }
+  const address = typeof fulfilment.address === 'string' ? fulfilment.address.trim() : '';
+  if (fulfilment.type === 'delivery' && !address) {
+    throw new OrderValidationError('INVALID_DELIVERY_ADDRESS', 'fulfilment.address');
+  }
+  const comment = fulfilment.comment == null ? null : String(fulfilment.comment).trim();
+  return {
+    submission_id: input.submission_id.trim(),
+    phone: normalizePhone(input.phone),
+    phone_consent_source: consent.source,
+    language: selectLocale(input.language),
+    fulfilment_type: fulfilment.type,
+    delivery_address: fulfilment.type === 'delivery' ? address : null,
+    delivery_comment: comment || null,
+  };
+}
+
+function makeOrderId() {
+  const random = Math.random().toString(36).slice(2);
+  return `ord_${Date.now().toString(36)}_${random}`;
+}
+
+function conflictSignal(error) {
+  return error?.code === 'CONFLICT'
+    || error?.code === 'UNIQUE_CONSTRAINT'
+    || error?.conflict === true
+    || error?.isConflict === true;
+}
+
+function assertCustomer(customer, telegramId) {
+  if (!customer || customer.telegram_id !== telegramId) {
+    const error = new Error('Customer is not available.');
+    error.code = 'CUSTOMER_NOT_FOUND';
+    throw error;
+  }
+  return customer;
+}
+
+async function buildSnapshot(repository, cart, language) {
+  const rows = await required(repository, 'findCartItemsByCartId')(cart.id);
+  if (!Array.isArray(rows) || rows.length === 0) throw new OrderValidationError('EMPTY_CART');
+  const items = [];
+  for (const row of rows) {
+    const product = await required(repository, 'findProductById')(row.product_id);
+    if (!product) throw new OrderValidationError('PRODUCT_NOT_FOUND', 'product_id');
+    if (product.is_published !== true) throw new OrderValidationError('PRODUCT_HIDDEN', 'product_id');
+    if (!Number.isSafeInteger(row.quantity) || row.quantity <= 0 || !Number.isSafeInteger(product.price_kzt) || product.price_kzt < 0) {
+      throw new OrderValidationError('INVALID_INPUT');
+    }
+    const lineTotal = product.price_kzt * row.quantity;
+    if (!Number.isSafeInteger(lineTotal)) throw new OrderValidationError('INVALID_INPUT');
+    items.push({
+      product_id: product.id,
+      name: String(product.name),
+      attributes: product.attributes && typeof product.attributes === 'object' ? product.attributes : {},
+      quantity: row.quantity,
+      unit_price_kzt: product.price_kzt,
+      line_total_kzt: lineTotal,
+    });
+  }
+  const total = items.reduce((sum, item) => sum + item.line_total_kzt, 0);
+  if (!Number.isSafeInteger(total)) throw new OrderValidationError('INVALID_INPUT');
+  return { items, total_kzt: total, language };
+}
+
+export async function createOrder(repository, telegramId, input, options = {}) {
+  const request = normalizeOrderInput(input);
+  const customer = assertCustomer(
+    await required(repository, 'findCustomerByTelegramId')(telegramId),
+    telegramId,
+  );
+  if (typeof repository.updateCustomer === 'function') {
+    await repository.updateCustomer(customer.id, {
+      phone: request.phone,
+      phone_consent_source: request.phone_consent_source,
+      language: request.language,
+    });
+  }
+  const cart = await required(repository, 'findCartByCustomerId')(customer.id);
+  if (!cart || cart.customer_id !== customer.id) throw new OrderValidationError('EMPTY_CART');
+  const snapshot = await buildSnapshot(repository, cart, request.language);
+  const now = options.now instanceof Date ? options.now : new Date();
+  const row = {
+    order_id: (options.idFactory ?? makeOrderId)(),
+    customer_id: customer.id,
+    submission_id: request.submission_id,
+    status: 'created',
+    fulfilment_type: request.fulfilment_type,
+    phone: request.phone,
+    delivery_address: request.delivery_address,
+    delivery_comment: request.delivery_comment,
+    items_snapshot: snapshot.items,
+    total_kzt: snapshot.total_kzt,
+    created_at: now,
+    updated_at: now,
+  };
+  let order;
+  try {
+    order = await available(repository, ['insertOrder', 'createOrder'])(row);
+  } catch (error) {
+    if (conflictSignal(error) && typeof repository.findOrderByCustomerSubmission === 'function') {
+      order = await repository.findOrderByCustomerSubmission(customer.id, request.submission_id);
+      if (!order) throw error;
+    } else {
+      throw error;
+    }
+  }
+  if (!order) order = row;
+  if (typeof repository.findActiveAdministrators === 'function' && typeof repository.insertNotification === 'function') {
+    const administrators = await repository.findActiveAdministrators();
+    for (const administrator of administrators ?? []) {
+      const existingNotification = typeof repository.findNotificationByOrderAdmin === 'function'
+        ? await repository.findNotificationByOrderAdmin(order.order_id, administrator.telegram_id)
+        : null;
+      if (existingNotification) continue;
+      try {
+        await repository.insertNotification({
+          order_id: order.order_id,
+          administrator_telegram_id: administrator.telegram_id,
+          status: 'pending',
+          attempt_count: 0,
+          next_attempt_at: null,
+          last_error: null,
+          sent_at: null,
+        });
+      } catch (error) {
+        if (!conflictSignal(error)) throw error;
+      }
+    }
+  }
+  return {
+    order_id: order.order_id,
+    status: order.status ?? 'created',
+    items: order.items_snapshot ?? snapshot.items,
+    total_kzt: order.total_kzt ?? snapshot.total_kzt,
+    fulfilment: {
+      type: order.fulfilment_type ?? request.fulfilment_type,
+      address: order.delivery_address ?? request.delivery_address,
+      comment: order.delivery_comment ?? request.delivery_comment,
+    },
+    submission_id: order.submission_id ?? request.submission_id,
+  };
+}
+
+export function createOrderService(repository, options = {}) {
+  return { create: (telegramId, input) => createOrder(repository, telegramId, input, options) };
+}

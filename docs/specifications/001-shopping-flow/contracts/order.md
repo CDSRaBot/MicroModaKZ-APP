@@ -22,12 +22,14 @@
 }
 ```
 
-The endpoint derives customer identity from verified init data. It validates
-either a verified Telegram contact-sharing event or explicit
-`phone_consent.confirmed = true`, stores the `phone_consent_source`, normalizes
-the phone, rechecks cart contents and current product prices, creates the
-immutable snapshot, and then creates durable notification records. Failed
-records are retried through the administrator retry command in the MVP.
+The endpoint derives customer identity from verified init data. The current
+Mini App adapter accepts only explicit `phone_consent.confirmed = true` consent;
+a Telegram contact-sharing source requires a separately verified transport
+adapter and is rejected until that evidence is available. The endpoint stores
+the `phone_consent_source`, normalizes the phone, rechecks cart contents and
+current product prices, creates the immutable snapshot, and then creates durable
+notification records. Failed records are retried through the administrator
+retry command in the MVP.
 
 **Success output**:
 
@@ -42,7 +44,11 @@ records are retried through the administrator retry command in the MVP.
 }
 ```
 
-The same customer and `submission_id` return the original success output.
+The same customer and `submission_id` return the original success output only
+when the database reports a documented uniqueness conflict (or a runtime
+adapter explicitly marks the conflict). Other insert failures are propagated
+and are not converted into a replay by a lookup. Notification records are
+created only after a new order row is successfully inserted.
 Invalid input uses `EndpointError` with a stable error code and localized
 description; unexpected failures are logged and returned as generic platform
 errors.

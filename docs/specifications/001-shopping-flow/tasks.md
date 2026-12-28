@@ -172,12 +172,12 @@ returns the original order.
 
 ### Implementation
 
-- [ ] [T021](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/22) [P] [US3] Implement order input normalization and fulfilment
+- [X] [T021](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/22) [P] [US3] Implement order input normalization and fulfilment
   validation in `tgcloud/lib/orders.js` for Customer.phone,
   Customer.phone_consent_source, Customer.language,
   Order.fulfilment_type, Order.submission_id, and delivery address/comment
   rules from `data-model.md`
-- [ ] [T022](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/23) [US3] Implement current-product revalidation, immutable item
+- [X] [T022](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/23) [US3] Implement current-product revalidation, immutable item
   snapshot construction, and KZT total calculation in
   `tgcloud/lib/orders.js` for Product.is_published, Product.price_kzt,
   Order.items_snapshot, and Order.total_kzt from
@@ -190,10 +190,10 @@ returns the original order.
   conflict-specific signal or runtime-confirmed lost uniqueness race proves
   the conflict, otherwise preserve/propagate the original error and leave
   replay behavior pending
-- [ ] [T024](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/25) [US3] Implement the Mini App `orders` endpoint contract in
+- [X] [T024](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/25) [US3] Implement the Mini App `orders` endpoint contract in
   `tgcloud/endpoints/orders.js` with the success and EndpointError shapes in
   `contracts/order.md`
-- [ ] [T025](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/26) [US3] Persist the order before any external Telegram API call and
+- [X] [T025](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/26) [US3] Persist the order before any external Telegram API call and
   create durable notification records for each active administrator in
   `tgcloud/lib/orders.js` for NotificationDelivery.order_id,
   NotificationDelivery.administrator_telegram_id, and NotificationDelivery.status
