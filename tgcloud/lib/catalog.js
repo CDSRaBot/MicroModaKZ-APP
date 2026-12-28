@@ -137,8 +137,19 @@ export function createCatalogAdminService({
     let input;
     try { input = validateProduct(changes, { partial: true, allowedPrefixes }); } catch (error) { normalizeProductValidation(error); }
     if (Object.hasOwn(input, 'id')) fail('INVALID_PRODUCT_DATA', 'Product identifier cannot be edited.');
+    const updates = Object.fromEntries(
+      MUTABLE_FIELDS
+        .filter((field) => Object.hasOwn(input, field))
+        .map((field) => [field, input[field]]),
+    );
+    if (Object.hasOwn(changes ?? {}, 'is_published')) {
+      fail('INVALID_PRODUCT_DATA', 'Publication state must be changed with publish or hide.');
+    }
+    if (Object.keys(updates).length === 0) {
+      fail('INVALID_PRODUCT_DATA', 'At least one product field must be changed.');
+    }
     const update = repositoryMethod(catalogRepository, 'updateProduct');
-    const stored = await update(productId, { ...input, updated_at: clock() });
+    const stored = await update(productId, { ...updates, updated_at: clock() });
     return mutationResult('catalog.edit', stored ?? { ...existing, ...input }, clock);
   }
 

@@ -1,12 +1,43 @@
-import { api } from 'sdk';
+import { api, db } from 'sdk';
+import { eq } from 'sdk/db';
 import { getHandlerTelegramId } from '../lib/auth.js';
 import { CatalogError, createCatalogAdminService } from '../lib/catalog.js';
 import { getMessage, selectLocale } from '../lib/localization.js';
 import { createLogger } from '../lib/logging.js';
 import { parseCatalogCommand } from '../lib/catalog-commands.js';
+import { administrators, products } from '../schema.js';
 
 function repositoriesFrom(context) {
   return context?.repositories ?? context?.catalogRepositories ?? null;
+}
+
+function createRuntimeRepositories() {
+  return {
+    catalog: {
+      async findProductById(id) {
+        return db.select().from(products).where(eq(products.id, id)).get();
+      },
+      async insertProduct(value) {
+        const [product] = await db.insert(products).values(value).returning().run();
+        return product;
+      },
+      async updateProduct(id, changes) {
+        const [product] = await db.update(products)
+          .set(changes)
+          .where(eq(products.id, id))
+          .returning()
+          .run();
+        return product;
+      },
+    },
+    administrator: {
+      async findAdministratorByTelegramId(telegramId) {
+        return db.select().from(administrators)
+          .where(eq(administrators.telegram_id, telegramId))
+          .get();
+      },
+    },
+  };
 }
 
 export async function handleMessage(message, ctx = {}, dependencies = {}) {
@@ -19,7 +50,7 @@ export async function handleMessage(message, ctx = {}, dependencies = {}) {
     return { echoed: true };
   }
 
-  const repositories = repositoriesFrom(ctx) ?? dependencies.repositories;
+  const repositories = repositoriesFrom(ctx) ?? dependencies.repositories ?? createRuntimeRepositories();
   const service = dependencies.catalogService ?? (
     repositories && createCatalogAdminService({
       catalogRepository: repositories.catalog ?? repositories.catalogRepository,

@@ -52,6 +52,8 @@ test('catalog administration authorizes before create and stores validated exter
 test('edit cannot change product id and publish/hide are explicit state changes', async () => {
   const { service, rows } = setup([{ ...product }]);
   await assert.rejects(service.edit(1001, product.id, { id: '2000000000008', name: 'Other' }), (error) => error.code === 'INVALID_PRODUCT_DATA');
+  await assert.rejects(service.edit(1001, product.id, { is_published: true }), (error) => error.code === 'INVALID_PRODUCT_DATA');
+  await assert.rejects(service.edit(1001, product.id, {}), (error) => error.code === 'INVALID_PRODUCT_DATA');
   await service.edit(1001, product.id, { name: 'Updated' });
   assert.equal(rows[0].name, 'Updated');
   await service.publish(1001, product.id);
