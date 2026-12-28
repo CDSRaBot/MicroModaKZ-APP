@@ -133,8 +133,25 @@ test('replays only an explicit uniqueness conflict and does not duplicate notifi
   assert.equal(second.order_id, first.order_id);
   assert.equal(repo.state.orders.length, 1);
   assert.equal(repo.state.notifications.length, 2);
+  assert.equal(repo.state.customer.phone, '+77009998877');
+  assert.equal(repo.state.customer.language, 'kk');
+});
+
+test('retries customer persistence after an insert succeeds but profile update fails', async () => {
+  const repo = repository();
+  const originalUpdate = repo.updateCustomer;
+  let attempts = 0;
+  repo.updateCustomer = async (...args) => {
+    attempts += 1;
+    if (attempts === 1) throw new Error('profile write unavailable');
+    return originalUpdate(...args);
+  };
+  const service = createOrderService(repo, { idFactory: () => 'ord-profile-retry' });
+  await assert.rejects(service.create(1001, input()), /profile write unavailable/);
+  const replay = await service.create(1001, input());
+  assert.equal(replay.order_id, 'ord-profile-retry');
   assert.equal(repo.state.customer.phone, '+77001234567');
-  assert.equal(repo.state.customer.language, 'en');
+  assert.equal(attempts, 2);
 });
 
 test('endpoint rejects client identity and returns localized stable errors', async () => {

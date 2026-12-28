@@ -42,6 +42,8 @@ function sharedRepository() {
       },
     ],
     orders: [],
+    notifications: [],
+    administrators: [{ telegram_id: 9001 }],
   };
 
   return {
@@ -77,10 +79,33 @@ function sharedRepository() {
       if (existing) existing.quantity = row.quantity;
       else state.cartItems.push({ id: state.cartItems.length + 1, ...row });
     },
+    async updateCustomer(id, patch) {
+      if (id === state.customer.id) Object.assign(state.customer, patch);
+    },
+    async findOrderByCustomerSubmission(customerIdValue, submissionId) {
+      return state.orders.find((order) => order.customer_id === customerIdValue
+        && order.submission_id === submissionId) ?? null;
+    },
     async insertOrder(row) {
+      if (state.orders.some((order) => order.customer_id === row.customer_id
+        && order.submission_id === row.submission_id)) {
+        const error = new Error('unique constraint conflict');
+        error.code = 'CONFLICT';
+        throw error;
+      }
       const stored = copy({ ...row, items_snapshot: row.items_snapshot });
       state.orders.push(stored);
       return copy(stored);
+    },
+    async findActiveAdministrators() {
+      return state.administrators.map(copy);
+    },
+    async findNotificationByOrderAdmin(orderId, administratorTelegramId) {
+      return state.notifications.find((notification) => notification.order_id === orderId
+        && notification.administrator_telegram_id === administratorTelegramId) ?? null;
+    },
+    async insertNotification(row) {
+      state.notifications.push(copy(row));
     },
   };
 }
@@ -117,6 +142,10 @@ test('catalog-visible product flows through cart into a current-price immutable 
   assert.equal(order.items[0].name, 'Renamed test product');
   assert.deepEqual(order.items[0].attributes, { size: 'L', colour: 'green' });
   assert.equal(order.total_kzt, 3400);
+  const replay = await orders(orderInputs.pickup, verifiedCustomerContext);
+  assert.equal(replay.order_id, order.order_id);
+  assert.equal(repository.state.orders.length, 1);
+  assert.equal(repository.state.notifications.length, 1);
   assert.deepEqual(repository.state.orders[0].items_snapshot, [{
     product_id: publishedId,
     name: 'Renamed test product',

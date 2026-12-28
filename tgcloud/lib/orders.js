@@ -147,10 +147,8 @@ export async function createOrder(repository, telegramId, input, options = {}) {
     updated_at: now,
   };
   let order;
-  let created = false;
   try {
     order = await available(repository, ['insertOrder', 'createOrder'])(row);
-    created = true;
   } catch (error) {
     if (conflictSignal(error) && typeof repository.findOrderByCustomerSubmission === 'function') {
       order = await repository.findOrderByCustomerSubmission(customer.id, request.submission_id);
@@ -160,7 +158,7 @@ export async function createOrder(repository, telegramId, input, options = {}) {
     }
   }
   if (!order) order = row;
-  if (created && typeof repository.updateCustomer === 'function') {
+  if (typeof repository.updateCustomer === 'function') {
     await repository.updateCustomer(customer.id, {
       phone: request.phone,
       phone_consent_source: request.phone_consent_source,
