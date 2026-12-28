@@ -40,6 +40,9 @@ function repository({ items = [{ product_id: '2000000000008', quantity: 2 }], pu
       return state.orders.find((order) => order.customer_id === customerId && order.submission_id === submissionId) ?? null;
     },
     async findActiveAdministrators() { return [{ telegram_id: 9001 }, { telegram_id: 9002 }]; },
+    async findNotificationByOrderAdmin(orderId, administratorTelegramId) {
+      return state.notifications.find((row) => row.order_id === orderId && row.administrator_telegram_id === administratorTelegramId) ?? null;
+    },
     async insertNotification(row) { state.notifications.push(row); },
   };
 }
@@ -70,6 +73,16 @@ test('rejects empty, hidden, invalid phone, and missing delivery address', async
     ...input('delivery'),
     fulfilment: { type: 'delivery' },
   }), { code: 'INVALID_DELIVERY_ADDRESS' });
+  await assert.rejects(createOrderService(repository()).create(1001, {
+    ...input(),
+    phone_consent: { confirmed: true, source: 'telegram_contact' },
+  }), { code: 'INVALID_PHONE_CONSENT' });
+});
+
+test('rejects unsafe line totals instead of writing imprecise money', async () => {
+  const repo = repository({ price: Number.MAX_SAFE_INTEGER });
+  repo.state.items[0].quantity = 2;
+  await assert.rejects(createOrderService(repo).create(1001, input()), { code: 'INVALID_INPUT' });
 });
 
 test('replays only an explicit uniqueness conflict and does not duplicate notifications', async () => {

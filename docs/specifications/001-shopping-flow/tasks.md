@@ -182,7 +182,7 @@ returns the original order.
   `tgcloud/lib/orders.js` for Product.is_published, Product.price_kzt,
   Order.items_snapshot, and Order.total_kzt from
   `data-model.md`
-- [X] [T023](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/24) [US3] Implement atomic order creation and duplicate submission
+- [ ] [T023](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/24) [US3] Implement atomic order creation and duplicate submission
   handling in `tgcloud/lib/orders.js` for Order.customer_id,
   Order.order_id, Order.submission_id, Order.status, Order.created_at, and
   Order.items_snapshot from `data-model.md`, using the single-row insert

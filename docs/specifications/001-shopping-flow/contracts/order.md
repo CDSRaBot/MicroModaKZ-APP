@@ -22,12 +22,14 @@
 }
 ```
 
-The endpoint derives customer identity from verified init data. It validates
-either a verified Telegram contact-sharing event or explicit
-`phone_consent.confirmed = true`, stores the `phone_consent_source`, normalizes
-the phone, rechecks cart contents and current product prices, creates the
-immutable snapshot, and then creates durable notification records. Failed
-records are retried through the administrator retry command in the MVP.
+The endpoint derives customer identity from verified init data. The current
+Mini App adapter accepts only explicit `phone_consent.confirmed = true` consent;
+a Telegram contact-sharing source requires a separately verified transport
+adapter and is rejected until that evidence is available. The endpoint stores
+the `phone_consent_source`, normalizes the phone, rechecks cart contents and
+current product prices, creates the immutable snapshot, and then creates durable
+notification records. Failed records are retried through the administrator
+retry command in the MVP.
 
 **Success output**:
 

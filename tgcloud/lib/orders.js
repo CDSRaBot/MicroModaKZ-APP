@@ -1,7 +1,6 @@
 import { selectLocale } from './localization.js';
 
 const PHONE_RE = /^\+7\d{10}$/u;
-const CONSENT_SOURCES = ['telegram_contact', 'explicit'];
 const FULFILMENT_TYPES = ['pickup', 'delivery'];
 
 export class OrderValidationError extends Error {
@@ -47,7 +46,7 @@ export function normalizeOrderInput(input = {}) {
     throw new OrderValidationError('INVALID_SUBMISSION', 'submission_id');
   }
   const consent = input.phone_consent;
-  if (!consent || consent.confirmed !== true || !CONSENT_SOURCES.includes(consent.source)) {
+  if (!consent || consent.confirmed !== true || consent.source !== 'explicit') {
     throw new OrderValidationError('INVALID_PHONE_CONSENT', 'phone_consent');
   }
   const fulfilment = input.fulfilment;
@@ -102,16 +101,20 @@ async function buildSnapshot(repository, cart, language) {
     if (!Number.isSafeInteger(row.quantity) || row.quantity <= 0 || !Number.isSafeInteger(product.price_kzt) || product.price_kzt < 0) {
       throw new OrderValidationError('INVALID_INPUT');
     }
+    const lineTotal = product.price_kzt * row.quantity;
+    if (!Number.isSafeInteger(lineTotal)) throw new OrderValidationError('INVALID_INPUT');
     items.push({
       product_id: product.id,
       name: String(product.name),
       attributes: product.attributes && typeof product.attributes === 'object' ? product.attributes : {},
       quantity: row.quantity,
       unit_price_kzt: product.price_kzt,
-      line_total_kzt: product.price_kzt * row.quantity,
+      line_total_kzt: lineTotal,
     });
   }
-  return { items, total_kzt: items.reduce((sum, item) => sum + item.line_total_kzt, 0), language };
+  const total = items.reduce((sum, item) => sum + item.line_total_kzt, 0);
+  if (!Number.isSafeInteger(total)) throw new OrderValidationError('INVALID_INPUT');
+  return { items, total_kzt: total, language };
 }
 
 export async function createOrder(repository, telegramId, input, options = {}) {
@@ -146,10 +149,8 @@ export async function createOrder(repository, telegramId, input, options = {}) {
     updated_at: now,
   };
   let order;
-  let inserted = false;
   try {
     order = await available(repository, ['insertOrder', 'createOrder'])(row);
-    inserted = true;
   } catch (error) {
     if (conflictSignal(error) && typeof repository.findOrderByCustomerSubmission === 'function') {
       order = await repository.findOrderByCustomerSubmission(customer.id, request.submission_id);
@@ -159,18 +160,26 @@ export async function createOrder(repository, telegramId, input, options = {}) {
     }
   }
   if (!order) order = row;
-  if (inserted && typeof repository.findActiveAdministrators === 'function' && typeof repository.insertNotification === 'function') {
+  if (typeof repository.findActiveAdministrators === 'function' && typeof repository.insertNotification === 'function') {
     const administrators = await repository.findActiveAdministrators();
     for (const administrator of administrators ?? []) {
-      await repository.insertNotification({
-        order_id: order.order_id,
-        administrator_telegram_id: administrator.telegram_id,
-        status: 'pending',
-        attempt_count: 0,
-        next_attempt_at: null,
-        last_error: null,
-        sent_at: null,
-      });
+      const existingNotification = typeof repository.findNotificationByOrderAdmin === 'function'
+        ? await repository.findNotificationByOrderAdmin(order.order_id, administrator.telegram_id)
+        : null;
+      if (existingNotification) continue;
+      try {
+        await repository.insertNotification({
+          order_id: order.order_id,
+          administrator_telegram_id: administrator.telegram_id,
+          status: 'pending',
+          attempt_count: 0,
+          next_attempt_at: null,
+          last_error: null,
+          sent_at: null,
+        });
+      } catch (error) {
+        if (!conflictSignal(error)) throw error;
+      }
     }
   }
   return {

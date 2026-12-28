@@ -46,6 +46,11 @@ async function createRuntimeRepository() {
     findOrderByCustomerSubmission: async (customerId, submissionId) => await db.select().from(orders)
       .where(and(eq(orders.customer_id, customerId), eq(orders.submission_id, submissionId))).get(),
     findActiveAdministrators: async () => await db.select().from(administrators).where(eq(administrators.is_active, true)).all(),
+    findNotificationByOrderAdmin: async (orderId, administratorTelegramId) => await db.select().from(notification_deliveries)
+      .where(and(
+        eq(notification_deliveries.order_id, orderId),
+        eq(notification_deliveries.administrator_telegram_id, administratorTelegramId),
+      )).get(),
     insertNotification: async (row) => await db.insert(notification_deliveries).values(row).run(),
   };
 }
