@@ -15,30 +15,34 @@ export class CartEndpointError extends Error {
   }
 }
 
-function inputError(error) {
+function localizedInputError(code, language, field) {
+  return new CartEndpointError(code, getMessage(code, language), field ? { field } : {});
+}
+
+function inputError(error, language) {
   if (error instanceof ValidationError) {
-    return new CartEndpointError(error.code, error.message, { field: error.field });
+    return localizedInputError(error.code, language, error.field);
   }
   return error;
 }
 
-function normalizeInput(input) {
+function normalizeInput(input, language) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    throw new CartEndpointError('INVALID_INPUT', 'Cart input is invalid.');
+    throw localizedInputError('INVALID_INPUT', language);
   }
   for (const field of ID_FIELDS) {
     if (Object.hasOwn(input, field)) {
-      throw new CartEndpointError('INVALID_INPUT', 'Client identity must come from verified Telegram init data.', { field });
+      throw localizedInputError('INVALID_INPUT', language, field);
     }
   }
   if (!['get', 'add', 'update', 'remove'].includes(input.operation)) {
-    throw new CartEndpointError('INVALID_OPERATION', 'Cart operation is invalid.', { field: 'operation' });
+    throw localizedInputError('INVALID_INPUT', language, 'operation');
   }
   try {
     if (input.operation !== 'get') validateProductId(input.product_id);
     if (input.operation === 'add' || input.operation === 'update') validateQuantity(input.quantity);
   } catch (error) {
-    throw inputError(error);
+    throw inputError(error, language);
   }
   return input;
 }
@@ -46,8 +50,8 @@ function normalizeInput(input) {
 export function createCartEndpoint({ repository } = {}) {
   return async function cartEndpoint(input = {}, ctx = {}) {
     const telegramId = getVerifiedTelegramId(ctx);
-    const request = normalizeInput(input);
-    const language = selectLocale(request.language, [ctx.initData?.user?.language_code]);
+    const language = selectLocale(input?.language, [ctx.initData?.user?.language_code]);
+    const request = normalizeInput(input, language);
     if (!repository) throw new TypeError('Cart repository is required.');
     try {
       const service = createCartService(repository);
@@ -64,7 +68,7 @@ export function createCartEndpoint({ repository } = {}) {
         throw new CartEndpointError(error.code, getMessage('PRODUCT_NOT_FOUND', language), { field: 'product_id' });
       }
       if (error.code === 'CUSTOMER_NOT_FOUND') {
-        throw new CartEndpointError(error.code, 'Customer is not available.');
+        throw new CartEndpointError(error.code, getMessage('INVALID_INPUT', language));
       }
       throw error;
     }
@@ -72,15 +76,22 @@ export function createCartEndpoint({ repository } = {}) {
 }
 
 async function createRuntimeRepository() {
-  const { db, eq } = await import('sdk/db');
+  const { default: db, and, eq, sql } = await import('sdk/db');
   const { customers, carts, cart_items, products } = await import('../schema.js');
   return {
     findCustomerByTelegramId: (id) => db.select().from(customers).where(eq(customers.telegram_id, id)).get(),
     findCartByCustomerId: (id) => db.select().from(carts).where(eq(carts.customer_id, id)).get(),
-    createCart: (row) => db.insert(carts).values(row).returning().get(),
+    createCart: async (row) => {
+      const [cart] = await db.insert(carts).values(row).returning().run();
+      return cart;
+    },
     findCartItemsByCartId: (id) => db.select().from(cart_items).where(eq(cart_items.cart_id, id)).all(),
     findCartItem: (cartId, productId) => db.select().from(cart_items).where(eq(cart_items.cart_id, cartId)).all().then((rows) => rows.find((row) => row.product_id === productId) ?? null),
     findProductById: (id) => db.select().from(products).where(eq(products.id, id)).get(),
+    incrementCartItem: (cartId, productId, quantity) => db.update(cart_items)
+      .set({ quantity: sql`${cart_items.quantity} + ${quantity}` })
+      .where(and(eq(cart_items.cart_id, cartId), eq(cart_items.product_id, productId)))
+      .run(),
     upsertCartItem: async (row) => {
       const current = await db.select().from(cart_items).where(eq(cart_items.cart_id, row.cart_id)).all();
       const item = current.find((candidate) => candidate.product_id === row.product_id);

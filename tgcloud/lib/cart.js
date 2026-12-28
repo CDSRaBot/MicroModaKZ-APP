@@ -67,6 +67,8 @@ async function mutate(repository, telegramId, productId, quantity, operation) {
   }
   if (operation === 'remove') {
     if (existing) await method(repository, 'deleteCartItem')(cart.id, productId);
+  } else if (operation === 'add' && existing && typeof repository.incrementCartItem === 'function') {
+    await repository.incrementCartItem(cart.id, productId, quantity);
   } else {
     await method(repository, 'upsertCartItem')({
       cart_id: cart.id,

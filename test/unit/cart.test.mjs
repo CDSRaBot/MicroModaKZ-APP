@@ -45,5 +45,9 @@ test('cart endpoint supports mutations and rejects hidden additions and client i
   });
   await assert.rejects(endpoint({ operation: 'add', product_id: hidden.id, quantity: 1 }, context), (error) => error.code === 'PRODUCT_HIDDEN');
   await assert.rejects(endpoint({ operation: 'get', telegram_id: 1 }, context), (error) => error.code === 'INVALID_INPUT');
-  await assert.rejects(endpoint({ operation: 'add', product_id: product.id, quantity: 0 }, context), (error) => error.code === 'INVALID_QUANTITY');
+  await assert.rejects(endpoint({ operation: 'add', product_id: product.id, quantity: 0, language: 'ru' }, context), (error) => {
+    assert.equal(error.code, 'INVALID_QUANTITY');
+    assert.equal(error.description, 'Проверьте введённые данные.');
+    return true;
+  });
 });
