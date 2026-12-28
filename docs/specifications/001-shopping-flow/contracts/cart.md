@@ -30,3 +30,8 @@ from verified `ctx.initData.user.id`.
 
 Hidden products cannot be newly added. Existing hidden items remain visible to
 the owner for correction but cannot be submitted as an order.
+
+The endpoint always derives ownership from `ctx.initData.user.id`; client
+identity fields are rejected. `unit_price_kzt` and `total_kzt` are calculated
+from the current product rows on every response. Endpoint errors use stable
+`code`, localized `description`, and optional `parameters.field` values.
