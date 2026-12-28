@@ -32,6 +32,16 @@ Unauthorized requests fail with:
 
 No protected read or write occurs after an authorization failure.
 
+## Callback actions
+
+Catalog action buttons use the transport-only callback data formats
+`catalog.publish:<13-digit-product-id>` and
+`catalog.hide:<13-digit-product-id>`. The callback handler acknowledges every
+query, validates the action, authenticates the sender as an active
+administrator, and delegates the mutation to the catalog service. Malformed
+or unauthorized callbacks are acknowledged but do not perform a protected
+read or write.
+
 ## Catalog commands
 
 Catalog commands use the following normalized inputs:

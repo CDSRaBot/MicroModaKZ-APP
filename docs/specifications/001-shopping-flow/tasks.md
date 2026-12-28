@@ -230,10 +230,10 @@ invalid transition produce no protected write.
 
 ### Implementation
 
-- [ ] [T030](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/31) [P] [US4] Implement centralized administrator command parsing and
+- [X] [T030](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/31) [P] [US4] Implement centralized administrator command parsing and
   refusal behavior in `tgcloud/handlers/message.js` using
   Administrator.telegram_id and Administrator.is_active from `data-model.md`
-- [ ] [T031](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/32) [US4] Implement callback acknowledgement and action routing in
+- [X] [T031](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/32) [US4] Implement callback acknowledgement and action routing in
   `tgcloud/handlers/callback_query.js`, delegating all mutations to shared
   `tgcloud/lib/` modules
 - [ ] [T032](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/33) [US4] Implement order status transition validation and history writes

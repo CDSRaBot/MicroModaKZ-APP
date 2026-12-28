@@ -11,6 +11,14 @@ function repositoriesFrom(context) {
   return context?.repositories ?? context?.catalogRepositories ?? null;
 }
 
+function isCatalogCommandCandidate(text) {
+  if (typeof text !== 'string') return false;
+  const trimmed = text.trim();
+  return trimmed.startsWith('/catalog') || (
+    trimmed.startsWith('{') && trimmed.includes('"command"')
+  );
+}
+
 function createRuntimeRepositories() {
   return {
     catalog: {
@@ -43,6 +51,14 @@ function createRuntimeRepositories() {
 export async function handleMessage(message, ctx = {}, dependencies = {}) {
   const command = parseCatalogCommand(message?.text);
   if (!command) {
+    if (isCatalogCommandCandidate(message?.text)) {
+      const language = selectLocale(message?.from?.language_code ?? dependencies.language);
+      await (dependencies.api ?? api).sendMessage({
+        chat_id: message.chat.id,
+        text: getMessage('INVALID_INPUT', language),
+      });
+      return { ok: false, code: 'INVALID_INPUT' };
+    }
     await (dependencies.api ?? api).sendMessage({
       chat_id: message.chat.id,
       text: `You said: ${message.text ?? '(no text)'}`,
