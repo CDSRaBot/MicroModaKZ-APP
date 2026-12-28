@@ -214,7 +214,7 @@ returns the original order.
 - [x] [T028](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/29) [P] [US3] Define the order post-processor extension interface and
   retry-safety examples in
   `docs/specifications/001-shopping-flow/contracts/post-processor.md`
-- [ ] [T029](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/30) [US3] Add contract compatibility checks for payment-provider and
+- [x] [T029](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/30) [US3] Add contract compatibility checks for payment-provider and
   post-processor extensions to
   `docs/specifications/001-shopping-flow/quickstart.md` without implementing
   payment collection or external fulfillment

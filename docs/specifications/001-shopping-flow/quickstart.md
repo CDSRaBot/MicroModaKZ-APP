@@ -53,6 +53,35 @@ only deterministic fixtures and test doubles outside `tgcloud/`. Passing it is
 evidence for business rules and module contracts, not for platform-specific
 SDK or database behavior.
 
+## Extension contract compatibility checks
+
+The payment-provider and order post-processor extensions are contract-only MVP
+interfaces. Run their SDK-free checks with the full local suite:
+
+```powershell
+node --test test/contracts/extensions.contract.test.mjs
+```
+
+Before accepting an adapter implementation, verify that:
+
+1. every request and response declares the exact supported contract version;
+2. order snapshots and order events are treated as immutable and contain no
+   database, customer-mutation, or credential authority;
+3. repeated operation/event idempotency keys produce one logical side effect;
+4. changed snapshots under an existing key return a non-retryable conflict;
+5. timeout or lost-response outcomes are reported as `unknown`, not as
+   definitive failure;
+6. terminal outcomes are not marked retryable;
+7. error categories and stable codes contain no raw provider responses,
+   credentials, card data, or stack traces;
+8. payment adapters do not mutate application orders, carts, customers, or
+   fulfilment state, and post-processors do not charge payments or alter the
+   customer-facing order contract.
+
+These checks validate the provider-neutral boundary only. They do not prove
+provider credentials, webhooks, payment settlement, queue delivery, or
+Telegram Serverless runtime behavior.
+
 ## Static checks
 
 From the repository root:
