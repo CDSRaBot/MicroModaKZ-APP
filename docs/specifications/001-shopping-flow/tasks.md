@@ -116,7 +116,7 @@ endpoint returns only the published product and its complete card data.
 - [x] [T013](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/14) [US1] Add localized not-found and hidden-product handling to
   `tgcloud/endpoints/catalog.js` using `tgcloud/lib/validation.js` and
   `tgcloud/lib/localization.js`
-- [ ] [T014](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/15) [US1] Implement authorized catalog create, edit, publish, and hide
+- [x] [T014](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/15) [US1] Implement authorized catalog create, edit, publish, and hide
   command handling in `tgcloud/handlers/message.js` and
   `tgcloud/lib/catalog.js`, enforcing Administrator.telegram_id and
   Administrator.is_active from `data-model.md`; store only external image
