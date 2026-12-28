@@ -3,11 +3,27 @@ import { validateSubmissionId } from './validation.js';
 
 const PHONE_RE = /^\+7\d{10}$/u;
 const FULFILMENT_TYPES = ['pickup', 'delivery'];
+const ORDER_STATUSES = new Set(['created', 'confirmed', 'completed', 'cancelled']);
+const ALLOWED_STATUS_TRANSITIONS = new Map([
+  ['created', new Set(['confirmed', 'cancelled'])],
+  ['confirmed', new Set(['completed', 'cancelled'])],
+  ['completed', new Set()],
+  ['cancelled', new Set()],
+]);
 
 export class OrderValidationError extends Error {
   constructor(code, field) {
     super(code);
     this.name = 'OrderValidationError';
+    this.code = code;
+    this.field = field;
+  }
+}
+
+export class OrderStatusError extends Error {
+  constructor(code, field) {
+    super(code);
+    this.name = 'OrderStatusError';
     this.code = code;
     this.field = field;
   }
@@ -84,6 +100,85 @@ function conflictSignal(error) {
     || error?.code === 'UNIQUE_CONSTRAINT'
     || error?.conflict === true
     || error?.isConflict === true;
+}
+
+function statusRepositoryMethod(repository, ...methods) {
+  const method = methods.find((candidate) => typeof repository?.[candidate] === 'function');
+  if (!method) throw new TypeError(`Order repository must implement ${methods[0]}().`);
+  return repository[method].bind(repository);
+}
+
+function normalizeStatusRequest(actorTelegramId, input) {
+  if (!Number.isSafeInteger(actorTelegramId) || actorTelegramId <= 0) {
+    throw new OrderStatusError('ADMIN_NOT_AUTHORIZED');
+  }
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new OrderStatusError('INVALID_STATUS');
+  }
+  const orderId = typeof input.order_id === 'string' ? input.order_id.trim() : '';
+  if (!orderId) throw new OrderStatusError('ORDER_NOT_FOUND', 'order_id');
+  if (typeof input.target_status !== 'string' || !ORDER_STATUSES.has(input.target_status)) {
+    throw new OrderStatusError('INVALID_STATUS', 'target_status');
+  }
+  const reason = input.reason == null ? null : String(input.reason).trim() || null;
+  return { order_id: orderId, target_status: input.target_status, reason };
+}
+
+export async function transitionOrderStatus(repository, actorTelegramId, input, options = {}) {
+  const request = normalizeStatusRequest(actorTelegramId, input);
+  const findOrder = statusRepositoryMethod(repository, 'findOrderById', 'getOrderById');
+  const order = await findOrder(request.order_id);
+  if (!order) throw new OrderStatusError('ORDER_NOT_FOUND', 'order_id');
+  const previousStatus = order.status;
+  if (!ORDER_STATUSES.has(previousStatus)
+    || !ALLOWED_STATUS_TRANSITIONS.get(previousStatus)?.has(request.target_status)) {
+    throw new OrderStatusError('INVALID_STATUS_TRANSITION', 'target_status');
+  }
+  const now = options.now instanceof Date ? options.now : new Date();
+  const updateOrder = statusRepositoryMethod(repository, 'updateOrderStatus');
+  const insertHistory = statusRepositoryMethod(repository, 'insertOrderStatusHistory');
+  try {
+    await updateOrder(request.order_id, request.target_status, now);
+    try {
+      await insertHistory({
+        order_id: request.order_id,
+        previous_status: previousStatus,
+        next_status: request.target_status,
+        actor_telegram_id: actorTelegramId,
+        reason: request.reason,
+        created_at: now,
+      });
+    } catch (historyError) {
+      try {
+        await updateOrder(request.order_id, previousStatus, now);
+      } catch (compensationError) {
+        options.logger?.error?.('order_status_recovery_failed', {
+          event: 'order_status_recovery_failed',
+          order_id: request.order_id,
+          actor_id: actorTelegramId,
+          status: request.target_status,
+          failure_code: 'STATUS_PERSISTENCE_FAILED',
+        });
+        const failure = new OrderStatusError('STATUS_PERSISTENCE_FAILED');
+        failure.cause = compensationError;
+        throw failure;
+      }
+      const failure = new OrderStatusError('STATUS_PERSISTENCE_FAILED');
+      failure.cause = historyError;
+      throw failure;
+    }
+  } catch (error) {
+    if (error instanceof OrderStatusError) throw error;
+    if (conflictSignal(error)) throw new OrderStatusError('ORDER_STATUS_CONFLICT');
+    throw error;
+  }
+  return {
+    ok: true,
+    command: 'order.status',
+    order_id: request.order_id,
+    status: request.target_status,
+    history_recorded: true,
+  };
 }
 
 function assertCustomer(customer, telegramId) {

@@ -236,7 +236,7 @@ invalid transition produce no protected write.
 - [X] [T031](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/32) [US4] Implement callback acknowledgement and action routing in
   `tgcloud/handlers/callback_query.js`, delegating all mutations to shared
   `tgcloud/lib/` modules
-- [ ] [T032](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/33) [US4] Implement order status transition validation and history writes
+- [X] [T032](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/33) [US4] Implement order status transition validation and history writes
   in `tgcloud/lib/orders.js` for Order.status and OrderStatusHistory.order_id,
   OrderStatusHistory.previous_status, OrderStatusHistory.next_status,
   OrderStatusHistory.actor_telegram_id, OrderStatusHistory.reason,
