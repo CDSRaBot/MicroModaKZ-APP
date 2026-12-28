@@ -76,5 +76,7 @@ test('handler command parser supports JSON and Telegram slash forms', () => {
   assert.deepEqual(parseCatalogCommand('{"command":"catalog.hide","product_id":"2000000000008"}'), {
     command: 'catalog.hide', product_id: '2000000000008',
   });
+  assert.equal(parseCatalogCommand('{"command":"order.status","order_id":"ord-1"}'), null);
+  assert.equal(parseCatalogCommand('/catalog publish'), null);
   assert.equal(parseCatalogCommand('/status'), null);
 });

@@ -4,12 +4,14 @@ export function parseCatalogCommand(text) {
   if (trimmed.startsWith('{')) {
     try {
       const parsed = JSON.parse(trimmed);
-      return typeof parsed.command === 'string' && parsed.command.startsWith('catalog.') ? parsed : null;
+      return ['catalog.create', 'catalog.edit', 'catalog.publish', 'catalog.hide'].includes(parsed.command)
+        ? parsed
+        : null;
     } catch {
       return null;
     }
   }
-  const match = trimmed.match(/^\/catalog(?:@\w+)?\s+(create|edit|publish|hide)(?:\s+([\s\S]+))?$/u);
+  const match = trimmed.match(/^\/catalog(?:@\w+)?\s+(create|edit|publish|hide)\s+([\s\S]+)$/u);
   if (!match) return null;
   const [operation, rest = ''] = [match[1], match[2] ?? ''];
   if (operation === 'create') {
