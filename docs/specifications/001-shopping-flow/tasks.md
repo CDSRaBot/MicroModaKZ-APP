@@ -404,3 +404,11 @@ automatic scheduler work in this MVP.
 - Every constrained field in `data-model.md` is cited by an implementing task.
 - Every user story has an independent test criterion and validation task.
 - The MVP remains within the approved scope and constitution gates.
+
+## Compatibility validation
+
+- [x] [#73](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/73) Add an SDK-free
+  shared-state contract test for catalog-visible product → cart add → order
+  creation, including product ID propagation, publication visibility, current
+  price revalidation, quantity, immutable snapshot fields, total, and hidden
+  product rejection.

@@ -1,4 +1,5 @@
 import { selectLocale } from './localization.js';
+import { validateSubmissionId } from './validation.js';
 
 const PHONE_RE = /^\+7\d{10}$/u;
 const FULFILMENT_TYPES = ['pickup', 'delivery'];
@@ -42,7 +43,11 @@ export function normalizeOrderInput(input = {}) {
   for (const field of ['customer_id', 'telegram_id', 'user_id', 'userId', 'telegramId']) {
     if (Object.hasOwn(input, field)) throw new OrderValidationError('INVALID_INPUT', field);
   }
-  if (typeof input.submission_id !== 'string' || !/^[\w-]{1,128}$/u.test(input.submission_id.trim())) {
+  let submissionId;
+  try {
+    submissionId = validateSubmissionId(input.submission_id);
+  } catch {
+    // Keep the order service's established public code and field contract.
     throw new OrderValidationError('INVALID_SUBMISSION', 'submission_id');
   }
   const consent = input.phone_consent;
@@ -59,7 +64,7 @@ export function normalizeOrderInput(input = {}) {
   }
   const comment = fulfilment.comment == null ? null : String(fulfilment.comment).trim();
   return {
-    submission_id: input.submission_id.trim(),
+    submission_id: submissionId,
     phone: normalizePhone(input.phone),
     phone_consent_source: consent.source,
     language: selectLocale(input.language),
@@ -123,13 +128,6 @@ export async function createOrder(repository, telegramId, input, options = {}) {
     await required(repository, 'findCustomerByTelegramId')(telegramId),
     telegramId,
   );
-  if (typeof repository.updateCustomer === 'function') {
-    await repository.updateCustomer(customer.id, {
-      phone: request.phone,
-      phone_consent_source: request.phone_consent_source,
-      language: request.language,
-    });
-  }
   const cart = await required(repository, 'findCartByCustomerId')(customer.id);
   if (!cart || cart.customer_id !== customer.id) throw new OrderValidationError('EMPTY_CART');
   const snapshot = await buildSnapshot(repository, cart, request.language);
@@ -160,6 +158,13 @@ export async function createOrder(repository, telegramId, input, options = {}) {
     }
   }
   if (!order) order = row;
+  if (typeof repository.updateCustomer === 'function') {
+    await repository.updateCustomer(customer.id, {
+      phone: request.phone,
+      phone_consent_source: request.phone_consent_source,
+      language: request.language,
+    });
+  }
   if (typeof repository.findActiveAdministrators === 'function' && typeof repository.insertNotification === 'function') {
     const administrators = await repository.findActiveAdministrators();
     for (const administrator of administrators ?? []) {

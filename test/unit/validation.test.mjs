@@ -36,6 +36,8 @@ test('validates constrained scalar fields and EAN-13 prefixes', () => {
   assert.equal(validatePrice(0), 0);
   assert.equal(validateQuantity(2), 2);
   assert.equal(validateSubmissionId(' submission-1 '), 'submission-1');
+  assert.equal(validateSubmissionId('x'.repeat(200)), 'x'.repeat(200));
+  errorCode(() => validateSubmissionId('x'.repeat(201)), 'INVALID_SUBMISSION_ID');
   errorCode(() => validateLanguage('de'), 'INVALID_LANGUAGE');
   errorCode(() => validateProductId('2000000000007'), 'INVALID_PRODUCT_ID');
   errorCode(() => validateProductId('4006381333931'), 'INVALID_PRODUCT_ID');

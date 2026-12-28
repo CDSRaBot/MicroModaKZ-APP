@@ -203,3 +203,16 @@ npx tgcloud webhook
 `push` and `migrate` are separate controlled operations. The dry-run is part of
 schema review; do not run a non-dry-run migration application command until the
 schema diff and rollback/recovery approach are reviewed and approved.
+
+## Catalog → cart → order compatibility gate (#73)
+
+The SDK-free contract test `test/contracts/catalog-cart-order.contract.test.mjs`
+uses one injected repository and shared state for the complete customer path.
+It verifies that a published catalog ID propagates through cart mutation and
+order creation, that order snapshots revalidate the current product price,
+quantity and immutable product fields, and that hidden products are excluded
+or rejected. Run it with:
+
+```powershell
+npm test -- test/contracts/catalog-cart-order.contract.test.mjs
+```
