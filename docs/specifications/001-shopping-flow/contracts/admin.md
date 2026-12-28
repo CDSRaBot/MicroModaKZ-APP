@@ -136,6 +136,11 @@ The normalized input is:
 }
 ```
 
+The message transport accepts the equivalent command
+`/order status <order-id> <target-status> [reason]` and a JSON object with the
+same fields. Parsing is performed before authorization; malformed commands are
+refused without reading or writing protected order data.
+
 Allowed transitions are:
 
 ```text

@@ -59,6 +59,21 @@ const SYSTEM_MESSAGES = Object.freeze({
     ru: 'Заказ не найден.',
     en: 'Order not found.',
   }),
+  ORDER_STATUS_UPDATED: Object.freeze({
+    kk: 'Тапсырыс мәртебесі жаңартылды: {status}.',
+    ru: 'Статус заказа обновлён: {status}.',
+    en: 'Order status updated: {status}.',
+  }),
+  INVALID_STATUS_TRANSITION: Object.freeze({
+    kk: 'Тапсырыс мәртебесін бұл күйге өзгертуге болмайды.',
+    ru: 'Невозможно изменить статус заказа на это состояние.',
+    en: 'This order status transition is not allowed.',
+  }),
+  STATUS_PERSISTENCE_FAILED: Object.freeze({
+    kk: 'Тапсырыс мәртебесін сақтау мүмкін болмады.',
+    ru: 'Не удалось сохранить статус заказа.',
+    en: 'The order status could not be saved.',
+  }),
   PRODUCT_NOT_FOUND: Object.freeze({
     kk: 'Тауар табылмады.',
     ru: 'Товар не найден.',

@@ -26,3 +26,42 @@ export function parseCatalogCommand(text) {
     return null;
   }
 }
+
+const ORDER_STATUSES = new Set(['confirmed', 'completed', 'cancelled']);
+
+export function parseAdminCommand(text) {
+  if (typeof text !== 'string') return null;
+  const trimmed = text.trim();
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (['catalog.create', 'catalog.edit', 'catalog.publish', 'catalog.hide'].includes(parsed.command)) {
+        return parsed;
+      }
+      if (
+        parsed.command === 'order.status'
+        && typeof parsed.order_id === 'string'
+        && parsed.order_id.trim()
+        && ORDER_STATUSES.has(parsed.target_status)
+      ) {
+        return {
+          command: 'order.status',
+          order_id: parsed.order_id.trim(),
+          target_status: parsed.target_status,
+          reason: parsed.reason == null ? null : String(parsed.reason).trim() || null,
+        };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+  const match = trimmed.match(/^\/order(?:@\w+)?\s+status\s+(\S+)\s+(confirmed|completed|cancelled)(?:\s+([\s\S]+))?$/u);
+  if (!match) return parseCatalogCommand(text);
+  return {
+    command: 'order.status',
+    order_id: match[1],
+    target_status: match[2],
+    reason: match[3]?.trim() || null,
+  };
+}
