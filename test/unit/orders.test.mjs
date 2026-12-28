@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createOrderService } from '../../tgcloud/lib/orders.js';
+import { createOrderService, transitionOrderStatus } from '../../tgcloud/lib/orders.js';
 import { createOrderEndpoint } from '../../tgcloud/endpoints/orders.js';
 
 const context = { initData: { user: { id: 1001, language_code: 'en' } } };
@@ -152,6 +152,76 @@ test('retries customer persistence after an insert succeeds but profile update f
   assert.equal(replay.order_id, 'ord-profile-retry');
   assert.equal(repo.state.customer.phone, '+77001234567');
   assert.equal(attempts, 2);
+});
+
+test('transitions orders and records status history', async () => {
+  const repo = repository();
+  repo.state.orders.push({ order_id: 'ord-status', status: 'created' });
+  repo.state.history = [];
+  repo.findOrderById = async (orderId) => repo.state.orders.find((order) => order.order_id === orderId) ?? null;
+  repo.updateOrderStatus = async (orderId, status) => {
+    const order = repo.state.orders.find((candidate) => candidate.order_id === orderId);
+    order.status = status;
+  };
+  repo.insertOrderStatusHistory = async (row) => repo.state.history.push(row);
+
+  const result = await transitionOrderStatus(repo, 9001, {
+    order_id: 'ord-status',
+    target_status: 'confirmed',
+    reason: 'Payment verified',
+  });
+  assert.deepEqual(result, {
+    ok: true,
+    command: 'order.status',
+    order_id: 'ord-status',
+    status: 'confirmed',
+    history_recorded: true,
+  });
+  assert.equal(repo.state.orders[0].status, 'confirmed');
+  assert.deepEqual(repo.state.history[0], {
+    order_id: 'ord-status',
+    previous_status: 'created',
+    next_status: 'confirmed',
+    actor_telegram_id: 9001,
+    reason: 'Payment verified',
+    created_at: repo.state.history[0].created_at,
+  });
+});
+
+test('rejects invalid and terminal transitions without writes', async () => {
+  const repo = repository();
+  repo.state.orders.push({ order_id: 'ord-terminal', status: 'completed' });
+  let writes = 0;
+  repo.findOrderById = async (orderId) => repo.state.orders.find((order) => order.order_id === orderId) ?? null;
+  repo.updateOrderStatus = async () => { writes += 1; };
+  repo.insertOrderStatusHistory = async () => { writes += 1; };
+
+  await assert.rejects(
+    transitionOrderStatus(repo, 9001, { order_id: 'ord-terminal', target_status: 'cancelled' }),
+    { code: 'INVALID_STATUS_TRANSITION' },
+  );
+  await assert.rejects(
+    transitionOrderStatus(repo, 9001, { order_id: 'ord-terminal', target_status: 'unknown' }),
+    { code: 'INVALID_STATUS' },
+  );
+  assert.equal(writes, 0);
+});
+
+test('compensates order status when history persistence fails', async () => {
+  const repo = repository();
+  repo.state.orders.push({ order_id: 'ord-recovery', status: 'created' });
+  repo.state.history = [];
+  repo.findOrderById = async (orderId) => repo.state.orders.find((order) => order.order_id === orderId) ?? null;
+  repo.updateOrderStatus = async (orderId, status) => {
+    repo.state.orders.find((order) => order.order_id === orderId).status = status;
+  };
+  repo.insertOrderStatusHistory = async () => { throw new Error('history unavailable'); };
+
+  await assert.rejects(
+    transitionOrderStatus(repo, 9001, { order_id: 'ord-recovery', target_status: 'confirmed' }),
+    { code: 'STATUS_PERSISTENCE_FAILED' },
+  );
+  assert.equal(repo.state.orders[0].status, 'created');
 });
 
 test('endpoint rejects client identity and returns localized stable errors', async () => {
