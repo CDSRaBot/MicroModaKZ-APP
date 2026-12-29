@@ -251,7 +251,7 @@ invalid transition produce no protected write.
   Order.status invariant from `data-model.md`; return
   `STATUS_PERSISTENCE_FAILED` when compensation cannot restore a consistent
   order/history state
-- [ ] [T035](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/36) [US4] Run administrator authorization and status-transition
+- [X] [T035](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/36) [US4] Run administrator authorization and status-transition
   scenarios from `docs/specifications/001-shopping-flow/quickstart.md`,
   including partial permissions and terminal orders
 
