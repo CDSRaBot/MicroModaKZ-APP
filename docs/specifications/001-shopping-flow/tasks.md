@@ -303,6 +303,10 @@ controls.
 - [ ] [T042](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/43) Run the complete quickstart validation, `node --check` for every
   deployed module, `git diff --check`, a security review follow-up, and a
   secret/log redaction review
+- [ ] [T043](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/81) Wire order creation to the Telegram notification delivery adapter
+  so pending NotificationDelivery records are dispatched to active
+  administrators while preserving per-administrator partial success and
+  retryable failure state; add endpoint/service contract coverage
 - [ ] [T043](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/44) Review schema changes and migration/recovery state, then document
   the approved `tgcloud push` and separate `tgcloud migrate` sequence in
   `docs/specifications/001-shopping-flow/quickstart.md`
