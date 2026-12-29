@@ -295,10 +295,10 @@ demonstrable.
 **Purpose**: Validate the complete MVP against the specification and release
 controls.
 
-- [ ] [T040](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/41) [P] Update `docs/specifications/001-shopping-flow/quickstart.md`
+- [X] [T040](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/41) [P] Update `docs/specifications/001-shopping-flow/quickstart.md`
   with the final module names, runtime commands, expected errors, and any
   serverless-token prerequisites discovered during implementation
-- [ ] [T041](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/42) [P] Review every deployed import and database terminal operation in
+- [X] [T041](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/42) [P] Review every deployed import and database terminal operation in
   `tgcloud/` for SDK-only imports, `.js` relative imports, and `await` usage
 - [ ] [T042](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/43) Run the complete quickstart validation, `node --check` for every
   deployed module, `git diff --check`, a security review follow-up, and a

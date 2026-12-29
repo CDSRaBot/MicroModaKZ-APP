@@ -29,7 +29,7 @@ async function createRuntimeDependencies() {
     api,
     repositories: {
       catalog: {
-        findProductById: (id) => db.select().from(products).where(eq(products.id, id)).get(),
+        findProductById: async (id) => await db.select().from(products).where(eq(products.id, id)).get(),
         updateProduct: async (id, changes) => {
           const [product] = await db.update(products)
             .set(changes)
@@ -40,9 +40,11 @@ async function createRuntimeDependencies() {
         },
       },
       administrator: {
-        findAdministratorByTelegramId: (telegramId) => db.select().from(administrators)
-          .where(eq(administrators.telegram_id, telegramId))
-          .get(),
+        async findAdministratorByTelegramId(telegramId) {
+          return await db.select().from(administrators)
+            .where(eq(administrators.telegram_id, telegramId))
+            .get();
+        },
       },
     },
   };

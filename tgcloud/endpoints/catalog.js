@@ -91,15 +91,15 @@ async function createRuntimeRepository() {
     import('sdk/db'),
   ]);
   return {
-    findPublishedProducts: ({ availability }) => {
+    findPublishedProducts: async ({ availability }) => {
       const predicates = [eq(products.is_published, true)];
       if (availability === 'in_stock') predicates.push(eq(products.availability_status, 'in_stock'));
-      return db.select().from(products).where(and(...predicates)).all();
+      return await db.select().from(products).where(and(...predicates)).all();
     },
-    findPublishedProductById: (id, { availability }) => {
+    findPublishedProductById: async (id, { availability }) => {
       const predicates = [eq(products.id, id), eq(products.is_published, true)];
       if (availability === 'in_stock') predicates.push(eq(products.availability_status, 'in_stock'));
-      return db.select().from(products).where(and(...predicates)).get();
+      return await db.select().from(products).where(and(...predicates)).get();
     },
   };
 }

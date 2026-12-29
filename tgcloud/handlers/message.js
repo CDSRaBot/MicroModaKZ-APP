@@ -25,7 +25,7 @@ function createRuntimeRepositories() {
   return {
     catalog: {
       async findProductById(id) {
-        return db.select().from(products).where(eq(products.id, id)).get();
+        return await db.select().from(products).where(eq(products.id, id)).get();
       },
       async insertProduct(value) {
         const [product] = await db.insert(products).values(value).returning().run();
@@ -42,14 +42,14 @@ function createRuntimeRepositories() {
     },
     administrator: {
       async findAdministratorByTelegramId(telegramId) {
-        return db.select().from(administrators)
+        return await db.select().from(administrators)
           .where(eq(administrators.telegram_id, telegramId))
           .get();
       },
     },
     order: {
       async findOrderById(orderId) {
-        return db.select().from(orders).where(eq(orders.order_id, orderId)).get();
+        return await db.select().from(orders).where(eq(orders.order_id, orderId)).get();
       },
       async updateOrderStatus(orderId, status, updatedAt) {
         const [order] = await db.update(orders)
@@ -72,13 +72,13 @@ function createRuntimeRepositories() {
         return orderId ? rows.filter((row) => row.order_id === orderId) : rows;
       },
       async updateNotification(id, changes) {
-        return db.update(notification_deliveries)
+        return await db.update(notification_deliveries)
           .set(changes)
           .where(eq(notification_deliveries.id, id))
           .run();
       },
       async findCustomerById(id) {
-        return db.select().from(customers).where(eq(customers.id, id)).get();
+        return await db.select().from(customers).where(eq(customers.id, id)).get();
       },
     },
   };

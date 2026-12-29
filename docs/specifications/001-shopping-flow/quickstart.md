@@ -11,6 +11,24 @@ apply migrations or deploy code automatically.
 3. A test Telegram user, at least two configured administrator IDs, and test
    products.
 
+## Deployed module inventory
+
+The deployed JavaScript surface is:
+
+- `schema.js` — named SQLite table declarations;
+- `lib/auth.js`, `lib/cart.js`, `lib/catalog.js`, `lib/catalog-commands.js`,
+  `lib/localization.js`, `lib/logging.js`, `lib/notifications.js`,
+  `lib/orders.js`, and `lib/validation.js` — shared runtime modules;
+- `endpoints/catalog.js` — `POST /api/catalog`;
+- `endpoints/cart.js` — `POST /api/cart`;
+- `endpoints/orders.js` — `POST /api/orders`;
+- `handlers/message.js` — administrative slash/JSON commands and notification
+  retry;
+- `handlers/callback_query.js` — catalog publish/hide callback actions.
+
+Relative imports between deployed modules include the `.js` extension. Runtime
+modules import only `sdk`, `sdk/db`, and project modules under `tgcloud/`.
+
 ## Module boundary checklist
 
 Before accepting a deployed module, verify:
@@ -138,12 +156,20 @@ The local test suite and static checks are mandatory before opening a pull
 request. Runtime-only checks remain pending until Serverless access is
 available.
 
+The import and database-operation review for T041 must confirm that every
+terminal SDK operation (`.get()`, `.all()`, `.run()`, and `.returning()`)
+is awaited, including operations returned from runtime repository methods.
+Returning a raw terminal-operation promise from an adapter is not accepted as
+evidence of compliance.
+
 ## Runtime scenarios
 
 Use `npx tgcloud run` with the module names from the contracts. Example:
 
 ```powershell
 npx tgcloud run endpoints/catalog '{}' --ctx '{ initData: { user: { id: 1001 } } }'
+npx tgcloud run endpoints/cart '{"operation":"get"}' --ctx '{ initData: { user: { id: 1001 } } }'
+npx tgcloud run endpoints/orders '{"submission_id":"submission-runtime-1","phone":"+77001234567","phone_consent":{"confirmed":true,"source":"explicit"},"fulfilment":{"type":"pickup"},"language":"ru"}' --ctx '{ initData: { user: { id: 1001 } } }'
 ```
 
 The `--ctx` fixture represents context already verified by the Telegram
@@ -151,6 +177,41 @@ Serverless platform; it is not a client-supplied identity and must not be used
 as evidence that application code can trust an arbitrary `user.id`. Runtime
 validation MUST also cover missing or malformed `ctx.initData.user` and verify
 the platform's freshness/replay guarantees.
+
+For handler checks, use Telegram update payloads with `npx tgcloud run
+handlers/message` and `npx tgcloud run handlers/callback_query`. Handler
+identity must come from the platform-provided update/context boundary; do not
+use a client-supplied ID as an authorization substitute.
+
+Runtime prerequisites:
+
+- `npx tgcloud login` must have configured the project credentials;
+- the project must be linked to the intended bot;
+- the database schema must already be migrated before endpoint scenarios;
+- active administrator rows, customer/cart data, and test products must exist;
+- Bot API delivery scenarios require a reachable bot token and administrator
+  chats that can receive messages.
+
+Without a Serverless token, run all local tests and static checks, but mark
+runtime results as pending rather than simulating successful platform access.
+
+Expected application error codes include:
+
+- catalog: `AUTHENTICATION_REQUIRED`, `ADMIN_NOT_AUTHORIZED`,
+  `INVALID_INPUT`, `INVALID_AVAILABILITY`, `PRODUCT_NOT_FOUND`,
+  `PRODUCT_HIDDEN`, `INVALID_PRODUCT_ID`;
+- cart: `INVALID_INPUT`, `INVALID_PRODUCT_ID`, `INVALID_QUANTITY`,
+  `PRODUCT_NOT_FOUND`, `PRODUCT_HIDDEN`;
+- orders: `INVALID_INPUT`, `INVALID_SUBMISSION`, `INVALID_PHONE`,
+  `INVALID_PHONE_CONSENT`, `INVALID_FULFILMENT`,
+  `INVALID_DELIVERY_ADDRESS`, `EMPTY_CART`, `PRODUCT_NOT_FOUND`,
+  `PRODUCT_HIDDEN`;
+- administrator commands: `ADMIN_NOT_AUTHORIZED`, `ORDER_NOT_FOUND`,
+  `INVALID_STATUS`, `INVALID_STATUS_TRANSITION`,
+  `STATUS_PERSISTENCE_FAILED`, `NO_RETRYABLE_DELIVERIES`.
+
+Invalid platform init data remains a platform authentication failure and must
+not be converted into a generic application error.
 
 Verify:
 
