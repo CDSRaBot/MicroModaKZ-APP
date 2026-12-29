@@ -53,6 +53,34 @@ retryFailedNotificationDeliveries // eligible records
 Avoid using one generic name such as `deliverNotification` for all of these
 roles.
 
+## Deferred rename mapping
+
+This table records the approved target names for a future refactoring. The
+mapping is documentation only; the current names remain active until the
+refactoring task is explicitly started by a direct user request.
+
+| Current name | Type | Target name | Scope |
+|---|---|---|---|
+| `NotificationDelivery` | Domain record | `NotificationDeliveryRecord` | Documentation and domain terminology |
+| `notification_deliveries` | SQL table | `notification_deliveries` | Keep unchanged; persisted schema contract |
+| Local `notification_deliveries` binding | JavaScript module binding | `notificationDeliveries` | Runtime modules only |
+| `deliverNotification` | Delivery operation | `sendNotificationDelivery` | Public module function |
+| `repository.deliverNotification` | Repository/integration callback | `repository.dispatchNotificationDelivery` | Repository interface |
+| `retryFailedNotifications` | Retry operation | `retryFailedNotificationDeliveries` | Public module function |
+| `NotificationRetryError` | Error class | `NotificationDeliveryRetryError` | Public error type |
+| `updateNotification` | Repository method | `updateNotificationDelivery` | Notification repository interface |
+| `renderFulfilmentNotification` | Renderer alias | Remove alias | Use `renderOrderNotification` as canonical |
+| `parseAdminCommand` | Administrative command parser | `parseAdministrativeCommand` | Public parser function |
+| `validateDelivery` | Fulfilment validator | `validateFulfilment` | Public validator function |
+| `queryPublishedProducts` | Query alias | Remove alias | Use `listPublishedProducts` |
+| `queryPublishedProduct` | Query alias | Remove alias | Use `getPublishedProduct` |
+| `getVerifiedTelegramId` | Endpoint identity adapter | `getEndpointTelegramId` | Endpoint-side helper |
+| `requireActiveAdministrator` | Endpoint authorization helper | `requireActiveEndpointAdministrator` | Endpoint-side helper |
+
+SQL names, persisted fields, Telegram fields, and endpoint payload fields in
+the table are not to be renamed as part of this task unless a separate schema
+or API migration is approved.
+
 ## Pre-implementation checklist
 
 Before introducing an identifier:

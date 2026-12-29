@@ -307,6 +307,10 @@ controls.
   so pending NotificationDelivery records are dispatched to active
   administrators while preserving per-administrator partial success and
   retryable failure state; add endpoint/service contract coverage
+- [ ] [T044](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/82) Apply the deferred JavaScript naming refactoring from
+  `docs/development/naming.md`; implementation is blocked until the user
+  explicitly requests this refactoring, and must preserve external
+  schema/API names unless separately approved
 - [ ] [T043](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/44) Review schema changes and migration/recovery state, then document
   the approved `tgcloud push` and separate `tgcloud migrate` sequence in
   `docs/specifications/001-shopping-flow/quickstart.md`
