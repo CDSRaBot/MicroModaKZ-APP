@@ -268,7 +268,7 @@ order, and the administrator retry command can reprocess failures.
 
 ### Implementation
 
-- [ ] [T036](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/37) [P] [US5] Implement localized fulfilment notification rendering in
+- [X] [T036](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/37) [P] [US5] Implement localized fulfilment notification rendering in
   `tgcloud/lib/notifications.js` from the immutable Order.items_snapshot,
   using Order.total_kzt, Order.fulfilment_type, Customer.phone, and
   NotificationDelivery data-model fields
