@@ -1,6 +1,7 @@
 import { getVerifiedTelegramId } from '../lib/auth.js';
 import { createOrderService, OrderValidationError } from '../lib/orders.js';
 import { getMessage, selectLocale } from '../lib/localization.js';
+import { deliverNotification } from '../lib/notifications.js';
 
 export class OrderEndpointError extends Error {
   constructor(code, description, parameters = {}) {
@@ -30,10 +31,10 @@ export function createOrderEndpoint({ repository, options } = {}) {
   };
 }
 
-async function createRuntimeRepository() {
+async function createRuntimeRepository(api) {
   const { default: db, and, eq } = await import('sdk/db');
   const { customers, carts, cart_items, products, orders, administrators, notification_deliveries } = await import('../schema.js');
-  return {
+  const repository = {
     findCustomerByTelegramId: async (id) => await db.select().from(customers).where(eq(customers.telegram_id, id)).get(),
     updateCustomer: async (id, values) => await db.update(customers).set(values).where(eq(customers.id, id)).run(),
     findCartByCustomerId: async (id) => await db.select().from(carts).where(eq(carts.customer_id, id)).get(),
@@ -51,8 +52,22 @@ async function createRuntimeRepository() {
         eq(notification_deliveries.order_id, orderId),
         eq(notification_deliveries.administrator_telegram_id, administratorTelegramId),
       )).get(),
-    insertNotification: async (row) => await db.insert(notification_deliveries).values(row).run(),
+    insertNotification: async (row) => {
+      const [notification] = await db.insert(notification_deliveries).values(row).returning().run();
+      return notification;
+    },
   };
+  repository.deliverNotification = async ({ notification, order, customer, language, now }) =>
+    deliverNotification({
+      api,
+      repository,
+      notification,
+      order,
+      customer,
+      language,
+      now,
+    });
+  return repository;
 }
 
 export default async function ordersEndpoint(input, ctx) {
@@ -60,7 +75,8 @@ export default async function ordersEndpoint(input, ctx) {
   // remain a platform authentication failure, not an application EndpointError.
   getVerifiedTelegramId(ctx);
   try {
-    return await createOrderEndpoint({ repository: await createRuntimeRepository() })(input, ctx);
+    const { api } = await import('sdk');
+    return await createOrderEndpoint({ repository: await createRuntimeRepository(api) })(input, ctx);
   } catch (error) {
     const { EndpointError } = await import('sdk');
     if (error instanceof OrderEndpointError) {

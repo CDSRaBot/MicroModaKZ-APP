@@ -58,6 +58,22 @@ test('creates pickup and delivery snapshots and durable notifications', async ()
   }
 });
 
+test('dispatches each newly created notification without resending existing records', async () => {
+  const repo = repository();
+  const deliveries = [];
+  repo.deliverNotification = async (payload) => deliveries.push(payload);
+  await createOrderService(repo, { idFactory: () => 'ord-dispatch' }).create(1001, input());
+  assert.equal(deliveries.length, 2);
+  assert.deepEqual(deliveries.map(({ notification }) => notification.administrator_telegram_id), [9001, 9002]);
+  await createOrderService(repo, { idFactory: () => 'ord-different' }).create(1001, {
+    ...input(),
+    submission_id: 'submission-2',
+  });
+  assert.equal(deliveries.length, 4);
+  await createOrderService(repo, { idFactory: () => 'ord-dispatch' }).create(1001, input());
+  assert.equal(deliveries.length, 4);
+});
+
 test('snapshots the current product price instead of a stale cart price', async () => {
   const repo = repository({ price: 2100 });
   const order = await createOrderService(repo, { idFactory: () => 'ord-price' }).create(1001, input());

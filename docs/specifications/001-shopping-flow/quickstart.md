@@ -166,8 +166,11 @@ Verify:
    when one delivery fails. Run the retry command as an active administrator
    with and without an order ID, confirm eligible retryable failures are
    processed, permanent failures and delivered records are skipped, and
-   localized retry errors are returned. This is a functional check; statistical
-   measurement of the 95% target is deferred to a later load-validation stage.
+   localized retry errors are returned. Confirm that initial order creation
+   dispatches one delivery attempt per active administrator and that a
+   repeated submission does not resend existing notification records. This is
+   a functional check; statistical measurement of the 95% target is deferred
+   to a later load-validation stage.
 7. Only `created -> confirmed -> completed`, `created -> cancelled`, and
    `confirmed -> cancelled` succeed.
 8. Non-administrators cannot read or mutate catalog-management or order-status

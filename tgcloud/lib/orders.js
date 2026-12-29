@@ -268,7 +268,7 @@ export async function createOrder(repository, telegramId, input, options = {}) {
         : null;
       if (existingNotification) continue;
       try {
-        await repository.insertNotification({
+        const notificationRow = {
           order_id: order.order_id,
           administrator_telegram_id: administrator.telegram_id,
           status: 'pending',
@@ -276,7 +276,17 @@ export async function createOrder(repository, telegramId, input, options = {}) {
           next_attempt_at: null,
           last_error: null,
           sent_at: null,
-        });
+        };
+        const notification = await repository.insertNotification(notificationRow) ?? notificationRow;
+        if (typeof repository.deliverNotification === 'function') {
+          await repository.deliverNotification({
+            notification,
+            order,
+            customer,
+            language: request.language,
+            now,
+          });
+        }
       } catch (error) {
         if (!conflictSignal(error)) throw error;
       }
