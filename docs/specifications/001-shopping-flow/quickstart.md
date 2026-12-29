@@ -53,6 +53,17 @@ only deterministic fixtures and test doubles outside `tgcloud/`. Passing it is
 evidence for business rules and module contracts, not for platform-specific
 SDK or database behavior.
 
+Administrator authorization and status-transition scenarios are covered by the
+SDK-free contract fixture:
+
+```powershell
+node --test test/contracts/admin-order-status.contract.test.mjs
+```
+
+The fixture verifies an active administrator, an inactive administrator with no
+protected writes, valid history recording, invalid transitions, and terminal
+orders.
+
 ## Extension contract compatibility checks
 
 The payment-provider and order post-processor extensions are contract-only MVP
