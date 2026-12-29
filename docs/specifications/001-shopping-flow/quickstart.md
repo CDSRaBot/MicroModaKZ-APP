@@ -64,6 +64,17 @@ The fixture verifies an active administrator, an inactive administrator with no
 protected writes, valid history recording, invalid transitions, and terminal
 orders.
 
+Notification delivery state transitions and Bot API failure categories are
+covered by a separate SDK-free contract fixture:
+
+```powershell
+node --test test/contracts/notification-delivery.contract.test.mjs
+```
+
+It verifies delivered records, retryable rate limits, non-retryable blocked
+administrators, attempt counts, and retry timestamps. It does not prove live
+Telegram credentials or network delivery.
+
 ## Extension contract compatibility checks
 
 The payment-provider and order post-processor extensions are contract-only MVP
