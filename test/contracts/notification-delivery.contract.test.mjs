@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { deliverNotification } from '../../tgcloud/lib/notifications.js';
+import { deliverNotification, retryFailedNotifications } from '../../tgcloud/lib/notifications.js';
 
 function order() {
   return {
@@ -111,4 +111,65 @@ test('records blocked administrators as non-retryable failures', async () => {
   assert.equal(result.failure_category, 'BOT_API_BLOCKED');
   assert.equal(result.retryable, false);
   assert.equal(fixture.updates[0].changes.next_attempt_at, null);
+});
+
+test('retries only eligible failed deliveries and processes partial administrator success', async () => {
+  const fixture = setup();
+  const now = new Date('2026-12-29T03:00:00.000Z');
+  const notifications = [
+    {
+      id: 12, order_id: 'ord-delivery-1', administrator_telegram_id: 2001,
+      status: 'failed', attempt_count: 1, last_error: 'BOT_API_UNAVAILABLE',
+      next_attempt_at: new Date('2026-12-29T02:59:00.000Z'),
+    },
+    {
+      id: 13, order_id: 'ord-delivery-1', administrator_telegram_id: 2002,
+      status: 'failed', attempt_count: 1, last_error: 'BOT_API_BLOCKED',
+      next_attempt_at: null,
+    },
+  ];
+  const sent = [];
+  const result = await retryFailedNotifications({
+    api: { async sendMessage(input) { sent.push(input); } },
+    repository: {
+      ...fixture.repository,
+      async findFailedNotifications() { return notifications; },
+      async findOrderById() { return { ...order(), customer_id: 7 }; },
+      async findCustomerById() { return { phone: '+77001234567', language: 'en' }; },
+    },
+    order_id: 'ord-delivery-1',
+    now,
+  });
+  assert.deepEqual(result, {
+    ok: true,
+    command: 'notification.retry',
+    order_id: 'ord-delivery-1',
+    selected_count: 1,
+    processed_count: 1,
+  });
+  assert.equal(sent.length, 1);
+  assert.equal(fixture.updates[0].changes.status, 'delivered');
+});
+
+test('refuses retry when no failed delivery is eligible', async () => {
+  await assert.rejects(
+    retryFailedNotifications({
+      api: { async sendMessage() {} },
+      repository: {
+        async findOrderById() { return order(); },
+        async findFailedNotifications() {
+          return [{
+            id: 1,
+            order_id: 'ord-delivery-1',
+            status: 'failed',
+            last_error: 'BOT_API_BLOCKED',
+            next_attempt_at: null,
+          }];
+        },
+      },
+      order_id: 'ord-delivery-1',
+      now: new Date('2026-12-29T03:00:00.000Z'),
+    }),
+    { code: 'NO_RETRYABLE_DELIVERIES' },
+  );
 });

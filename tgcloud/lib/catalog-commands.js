@@ -51,10 +51,23 @@ export function parseAdminCommand(text) {
           reason: parsed.reason == null ? null : String(parsed.reason).trim() || null,
         };
       }
+      if (
+        parsed.command === 'notification.retry'
+        && (parsed.order_id == null || (typeof parsed.order_id === 'string' && parsed.order_id.trim()))
+      ) {
+        return {
+          command: 'notification.retry',
+          order_id: parsed.order_id?.trim() || null,
+        };
+      }
       return null;
     } catch {
       return null;
     }
+  }
+  const retryMatch = trimmed.match(/^\/notification(?:@\w+)?\s+retry(?:\s+(\S+))?$/u);
+  if (retryMatch) {
+    return { command: 'notification.retry', order_id: retryMatch[1] ?? null };
   }
   const match = trimmed.match(/^\/order(?:@\w+)?\s+status\s+(\S+)\s+(confirmed|completed|cancelled)(?:\s+([\s\S]+))?$/u);
   if (!match) return parseCatalogCommand(text);

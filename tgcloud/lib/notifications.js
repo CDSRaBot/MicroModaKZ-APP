@@ -179,3 +179,85 @@ export async function deliverNotification({
     message,
   };
 }
+
+export class NotificationRetryError extends Error {
+    constructor(code, field) {
+      super(code);
+      this.name = 'NotificationRetryError';
+      this.code = code;
+      this.field = field;
+    }
+  }
+
+function retryRepositoryMethod(repository, ...names) {
+    const name = names.find((candidate) => typeof repository?.[candidate] === 'function');
+    if (!name) throw new TypeError(`Notification repository must implement ${names[0]}().`);
+    return repository[name].bind(repository);
+  }
+
+const RETRYABLE_FAILURES = new Set([
+    'BOT_API_RATE_LIMIT',
+    'BOT_API_UNAVAILABLE',
+    'BOT_API_UNKNOWN',
+  ]);
+
+export async function retryFailedNotifications({
+    api,
+    repository,
+    order_id: orderId = null,
+    now = new Date(),
+    language,
+    logger,
+} = {}) {
+    if (!(now instanceof Date) || Number.isNaN(now.getTime())) {
+      throw new TypeError('Notification retry now must be a valid Date.');
+    }
+    if (orderId !== null && (typeof orderId !== 'string' || !orderId.trim())) {
+      throw new NotificationRetryError('ORDER_NOT_FOUND', 'order_id');
+    }
+    const findOrder = retryRepositoryMethod(repository, 'findOrderById');
+    let selectedOrder = null;
+    if (orderId !== null) {
+      selectedOrder = await findOrder(orderId.trim());
+      if (!selectedOrder) throw new NotificationRetryError('ORDER_NOT_FOUND', 'order_id');
+    }
+    const findFailed = retryRepositoryMethod(repository, 'findFailedNotifications');
+    const notifications = await findFailed(orderId?.trim() ?? null);
+    const eligible = (notifications ?? []).filter((notification) =>
+      notification.status === 'failed'
+      && RETRYABLE_FAILURES.has(notification.last_error)
+      && notification.next_attempt_at instanceof Date
+      && notification.next_attempt_at.getTime() <= now.getTime());
+    if (eligible.length === 0) throw new NotificationRetryError('NO_RETRYABLE_DELIVERIES');
+    const findCustomer = retryRepositoryMethod(repository, 'findCustomerById');
+    let processedCount = 0;
+    for (const notification of eligible) {
+      const order = selectedOrder ?? await findOrder(notification.order_id);
+      if (!order) {
+        logger?.warn?.('notification_retry_order_missing', {
+          event: 'notification_retry_order_missing',
+          order_id: notification.order_id,
+          result_category: 'failure',
+        });
+        continue;
+      }
+      const customer = await findCustomer(order.customer_id);
+      const result = await deliverNotification({
+        api,
+        repository,
+        notification,
+        order,
+        customer,
+        language: language ?? customer?.language,
+        now,
+      });
+      processedCount += result.ok || result.status === 'failed' ? 1 : 0;
+    }
+    return {
+      ok: true,
+      command: 'notification.retry',
+      order_id: orderId?.trim() ?? null,
+      selected_count: eligible.length,
+      processed_count: processedCount,
+    };
+}

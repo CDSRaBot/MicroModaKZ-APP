@@ -96,4 +96,12 @@ test('administrator parser normalizes order status commands', () => {
   });
   assert.equal(parseAdminCommand('/order status ord-3 unknown'), null);
   assert.equal(parseAdminCommand('/order status ord-3'), null);
+  assert.deepEqual(parseAdminCommand('/notification retry ord-2'), {
+    command: 'notification.retry',
+    order_id: 'ord-2',
+  });
+  assert.deepEqual(parseAdminCommand('{"command":"notification.retry"}'), {
+    command: 'notification.retry',
+    order_id: null,
+  });
 });

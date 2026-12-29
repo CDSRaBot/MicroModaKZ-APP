@@ -75,6 +75,20 @@ It verifies delivered records, retryable rate limits, non-retryable blocked
 administrators, attempt counts, and retry timestamps. It does not prove live
 Telegram credentials or network delivery.
 
+Notification retry and localization checks:
+
+```powershell
+node --test test/contracts/notification-delivery.contract.test.mjs test/contracts/notifications.contract.test.mjs
+```
+
+These scenarios verify that eligible retryable deliveries are selected without
+resending delivered or permanently failed records, that one administrator may
+succeed while another remains failed, and that the immutable order snapshot is
+rendered in `kk`, `ru`, and `en`. Retry logs contain only identifiers and
+failure categories; customer phone, address, and other payload fields must not
+appear. The functional delivery check is separate from the post-MVP statistical
+95% target and does not require a Serverless token.
+
 ## Extension contract compatibility checks
 
 The payment-provider and order post-processor extensions are contract-only MVP
@@ -149,7 +163,10 @@ Verify:
 5. Repeating the same `submission_id` returns the same order and creates no
    second order; a new key is independent.
 6. Notification records cover every active administrator and preserve orders
-   when one delivery fails. This is a functional check; statistical
+   when one delivery fails. Run the retry command as an active administrator
+   with and without an order ID, confirm eligible retryable failures are
+   processed, permanent failures and delivered records are skipped, and
+   localized retry errors are returned. This is a functional check; statistical
    measurement of the 95% target is deferred to a later load-validation stage.
 7. Only `created -> confirmed -> completed`, `created -> cancelled`, and
    `confirmed -> cancelled` succeed.

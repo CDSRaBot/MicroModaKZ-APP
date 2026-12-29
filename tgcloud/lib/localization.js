@@ -59,6 +59,11 @@ const SYSTEM_MESSAGES = Object.freeze({
     ru: 'Заказ не найден.',
     en: 'Order not found.',
   }),
+  NO_RETRYABLE_DELIVERIES: Object.freeze({
+    kk: 'Қайта жіберуге дайын хабарламалар жоқ.',
+    ru: 'Нет уведомлений, готовых к повторной отправке.',
+    en: 'No notifications are ready for retry.',
+  }),
   ORDER_STATUS_UPDATED: Object.freeze({
     kk: 'Тапсырыс мәртебесі жаңартылды: {status}.',
     ru: 'Статус заказа обновлён: {status}.',

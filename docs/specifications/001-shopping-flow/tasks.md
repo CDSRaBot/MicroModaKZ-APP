@@ -278,11 +278,11 @@ order, and the administrator retry command can reprocess failures.
   NotificationDelivery.last_error, NotificationDelivery.sent_at,
   NotificationDelivery.updated_at, and NotificationDelivery.next_attempt_at from
   `data-model.md`
-- [ ] [T038](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/39) [US5] After T037, implement administrator-triggered notification retry in
+- [X] [T038](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/39) [US5] After T037, implement administrator-triggered notification retry in
   `tgcloud/handlers/message.js` and `tgcloud/lib/notifications.js`, selecting
   failed NotificationDelivery records and honoring retry metadata without
   exposing customer payloads in logs
-- [ ] [T039](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/40) [US5] Verify per-administrator partial success, retry behavior,
+- [X] [T039](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/40) [US5] Verify per-administrator partial success, retry behavior,
   localized output, privacy redaction, and functional notification delivery;
   defer statistical 95% measurement to the later load-validation stage
   using `docs/specifications/001-shopping-flow/quickstart.md`
