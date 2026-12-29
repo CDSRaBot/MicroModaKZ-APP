@@ -311,10 +311,10 @@ controls.
   `docs/development/naming.md`; implementation is blocked until the user
   explicitly requests this refactoring, and must preserve external
   schema/API names unless separately approved
-- [ ] [T043](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/44) Review schema changes and migration/recovery state, then document
+- [ ] [T045](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/44) Review schema changes and migration/recovery state, then document
   the approved `tgcloud push` and separate `tgcloud migrate` sequence in
   `docs/specifications/001-shopping-flow/quickstart.md`
-- [ ] [T044](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/45) Run `/speckit-converge` after implementation and resolve every
+- [ ] [T046](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/45) Run `/speckit-converge` after implementation and resolve every
   remaining specification, contract, or validation gap before release
 
 ## Phase 9: Local Test Foundation
@@ -323,13 +323,13 @@ controls.
 Serverless token is available. These tasks do not replace runtime validation
 for SDK, database, Bot API, migration, or webhook behavior.
 
-- [ ] [T045](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/51) [P] Add the Node.js built-in test runner, test directory conventions,
+- [ ] [T047](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/51) [P] Add the Node.js built-in test runner, test directory conventions,
   smoke test, and local/runtime validation boundary documentation
-- [ ] [T046](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/52) Add deterministic contract fixtures and assertions for the auth,
-  catalog, cart, and order input/output/error boundaries; depends on T045
-- [ ] [T047](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/53) Add local repository, Telegram API, logger, and notification doubles
+- [ ] [T048](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/52) Add deterministic contract fixtures and assertions for the auth,
+  catalog, cart, and order input/output/error boundaries; depends on T047
+- [ ] [T049](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/53) Add local repository, Telegram API, logger, and notification doubles
   and integration scenarios for the catalog-to-order vertical slice; depends
-  on T046
+  on T048
 
 ## Dependencies and Execution Order
 
@@ -339,8 +339,8 @@ for SDK, database, Bot API, migration, or webhook behavior.
 - Foundational (Phase 2) depends on Setup and blocks every user story.
 - User stories depend on Foundational and follow the dependency graph below.
 - Polish depends on all MVP user stories and completed runtime validation.
-- Local Test Foundation T045 has no Serverless prerequisite and should be
-  completed before T046; T047 depends on T046. Runtime-only limitations remain
+- Local Test Foundation T047 has no Serverless prerequisite and should be
+  completed before T048; T049 depends on T048. Runtime-only limitations remain
   explicitly pending until a token is available.
 
 ### User Story Dependency Graph
@@ -392,7 +392,7 @@ Task: T037 Implement Telegram delivery failure handling in the same module
 ### MVP First
 
 1. Complete Setup and Foundational phases.
-2. Complete T045-T047 so every subsequent module has local validation seams.
+2. Complete T047-T049 so every subsequent module has local validation seams.
 3. Implement US1 catalog and validate it independently.
 4. Implement US2 cart and validate it independently.
 5. Implement US3 order creation and validate idempotency and snapshots.
