@@ -90,3 +90,92 @@ export function renderOrderNotification({ order, customer, language } = {}) {
 }
 
 export const renderFulfilmentNotification = renderOrderNotification;
+
+function deliveryRepositoryMethod(repository) {
+  const method = ['updateNotification', 'updateNotificationDelivery']
+    .find((candidate) => typeof repository?.[candidate] === 'function');
+  if (!method) throw new TypeError('Notification repository must implement updateNotification().');
+  return repository[method].bind(repository);
+}
+
+function retryAfter(error, now) {
+  const seconds = Number(error?.parameters?.retry_after);
+  if (Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 86400) {
+    return new Date(now.getTime() + seconds * 1000);
+  }
+  return new Date(now.getTime() + 60 * 1000);
+}
+
+function failureCategory(error) {
+  if (error?.code === 'INVALID_NOTIFICATION_DATA') return 'INVALID_NOTIFICATION_DATA';
+  if (error?.code === 429) return 'BOT_API_RATE_LIMIT';
+  if (error?.code === 403) return 'BOT_API_BLOCKED';
+  if (error?.code === 400) return 'BOT_API_INVALID_REQUEST';
+  if (Number.isInteger(error?.code) && error.code >= 500) return 'BOT_API_UNAVAILABLE';
+  return 'BOT_API_UNKNOWN';
+}
+
+function isRetryable(category) {
+  return ['BOT_API_RATE_LIMIT', 'BOT_API_UNAVAILABLE', 'BOT_API_UNKNOWN'].includes(category);
+}
+
+export async function deliverNotification({
+  api,
+  repository,
+  notification,
+  order,
+  customer,
+  language,
+  now = new Date(),
+} = {}) {
+  if (!(now instanceof Date) || Number.isNaN(now.getTime())) {
+    throw new TypeError('Notification delivery now must be a valid Date.');
+  }
+  const updateNotification = deliveryRepositoryMethod(repository);
+  const attemptCount = Number.isSafeInteger(notification?.attempt_count) && notification.attempt_count >= 0
+    ? notification.attempt_count + 1
+    : 1;
+  let message;
+  try {
+    if (!api || typeof api.sendMessage !== 'function') throw new TypeError('Notification API must implement sendMessage().');
+    message = renderOrderNotification({ order, customer, language });
+    await api.sendMessage({
+      chat_id: notification?.administrator_telegram_id,
+      text: message,
+    });
+  } catch (error) {
+    const category = failureCategory(error);
+    const retryable = isRetryable(category);
+    const nextAttemptAt = retryable ? retryAfter(error, now) : null;
+    await updateNotification(notification.id, {
+      status: 'failed',
+      attempt_count: attemptCount,
+      last_error: category,
+      sent_at: null,
+      updated_at: now,
+      next_attempt_at: nextAttemptAt,
+    });
+    return {
+      ok: false,
+      status: 'failed',
+      attempt_count: attemptCount,
+      failure_category: category,
+      retryable,
+      next_attempt_at: nextAttemptAt,
+    };
+  }
+  await updateNotification(notification.id, {
+    status: 'delivered',
+    attempt_count: attemptCount,
+    last_error: null,
+    sent_at: now,
+    updated_at: now,
+    next_attempt_at: null,
+  });
+  return {
+    ok: true,
+    status: 'delivered',
+    attempt_count: attemptCount,
+    message,
+  };
+}

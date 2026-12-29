@@ -272,7 +272,7 @@ order, and the administrator retry command can reprocess failures.
   `tgcloud/lib/notifications.js` from the immutable Order.items_snapshot,
   using Order.total_kzt, Order.fulfilment_type, Customer.phone, and
   NotificationDelivery data-model fields
-- [ ] [T037](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/38) [US5] Implement Telegram delivery and categorized Bot API failure
+- [X] [T037](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/38) [US5] Implement Telegram delivery and categorized Bot API failure
   handling in `tgcloud/lib/notifications.js`, recording
   NotificationDelivery.status, NotificationDelivery.attempt_count,
   NotificationDelivery.last_error, NotificationDelivery.sent_at,
