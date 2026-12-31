@@ -71,6 +71,18 @@ only deterministic fixtures and test doubles outside `tgcloud/`. Passing it is
 evidence for business rules and module contracts, not for platform-specific
 SDK or database behavior.
 
+The customer-path contract and end-to-end local adapter scenario can also be
+run directly:
+
+```powershell
+node --test test/contracts/shopping-flow.contract.test.mjs test/contracts/catalog-cart-order.contract.test.mjs test/integration/shopping-flow.integration.test.mjs
+```
+
+The integration scenario uses an in-memory repository, Telegram API double,
+logger sink, and notification delivery adapter. It verifies catalog-to-cart-to-
+order flow, persistence of the created order, per-administrator partial
+delivery state, and redaction of phone/address values from logs.
+
 Administrator authorization and status-transition scenarios are covered by the
 SDK-free contract fixture:
 

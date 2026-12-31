@@ -323,11 +323,11 @@ controls.
 Serverless token is available. These tasks do not replace runtime validation
 for SDK, database, Bot API, migration, or webhook behavior.
 
-- [ ] [T047](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/51) [P] Add the Node.js built-in test runner, test directory conventions,
+- [X] [T047](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/51) [P] Add the Node.js built-in test runner, test directory conventions,
   smoke test, and local/runtime validation boundary documentation
-- [ ] [T048](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/52) Add deterministic contract fixtures and assertions for the auth,
+- [X] [T048](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/52) Add deterministic contract fixtures and assertions for the auth,
   catalog, cart, and order input/output/error boundaries; depends on T047
-- [ ] [T049](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/53) Add local repository, Telegram API, logger, and notification doubles
+- [X] [T049](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/53) Add local repository, Telegram API, logger, and notification doubles
   and integration scenarios for the catalog-to-order vertical slice; depends
   on T048
 
