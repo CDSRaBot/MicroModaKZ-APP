@@ -44,11 +44,17 @@ retry command in the MVP.
 }
 ```
 
-The same customer and `submission_id` return the original success output only
-when the database reports a documented uniqueness conflict (or a runtime
-adapter explicitly marks the conflict). Other insert failures are propagated
-and are not converted into a replay by a lookup. Notification records are
-created only after a new order row is successfully inserted.
+After validating a well-formed request and verified customer, the endpoint
+looks up `(customer_id, submission_id)` before reading the cart. If found, it
+returns the stored order result unchanged: current cart contents, product
+publication, prices, and changed but valid retry payload fields do not alter
+the original order, and the replay does not repeat profile writes or
+notification dispatch. A lookup miss proceeds to snapshot validation and
+insertion. If insertion reports the documented uniqueness conflict (including
+a runtime-confirmed lost race), the endpoint looks up and returns the winning
+order. Other insert failures are propagated and are not converted into a
+replay. Notification records are created only after a new order row is
+successfully inserted.
 Invalid input uses `EndpointError` with a stable error code and localized
 description; unexpected failures are logged and returned as generic platform
 errors.

@@ -74,10 +74,19 @@ function sharedRepository() {
       const product = state.products.find((candidate) => candidate.id === id);
       return product ? copy(product) : null;
     },
-    async upsertCartItem(row) {
+    async addCartItemAtomic(row) {
+      const existing = state.cartItems.find((item) => item.product_id === row.product_id);
+      if (existing) existing.quantity += row.quantity;
+      else state.cartItems.push({ id: state.cartItems.length + 1, ...row });
+      return state.cartItems.find((item) => item.product_id === row.product_id).quantity;
+    },
+    async setCartItemAtomic(row) {
       const existing = state.cartItems.find((item) => item.product_id === row.product_id);
       if (existing) existing.quantity = row.quantity;
       else state.cartItems.push({ id: state.cartItems.length + 1, ...row });
+    },
+    async deleteCartItem(cartId, productId) {
+      state.cartItems = state.cartItems.filter((item) => !(item.cart_id === cartId && item.product_id === productId));
     },
     async updateCustomer(id, patch) {
       if (id === state.customer.id) Object.assign(state.customer, patch);

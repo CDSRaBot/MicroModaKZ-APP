@@ -51,7 +51,8 @@ Products are never treated as quantitatively limited in this MVP.
 ## Cart and cart item
 
 `Cart` contains `customer_id`, `updated_at`, and an active identity.
-`CartItem` contains `cart_id`, `product_id`, and a positive integer `quantity`.
+`CartItem` contains `cart_id`, `product_id`, and a positive safe-integer
+`quantity`.
 The logical pair `(cart_id, product_id)` is unique. Cart totals are calculated
 from current published product prices and are never the source of order truth.
 
@@ -102,7 +103,11 @@ confirmed -> cancelled
 - `updated_at`.
 
 It supports partial success and retry diagnosis without exposing personal data
-in logs.
+in logs. A pending delivery with `attempt_count = 0` is unclaimed. Before
+calling Telegram, an attempt stores `DELIVERY_OUTCOME_UNKNOWN`, increments the
+attempt count, and sets `next_attempt_at` to a 60-second recovery lease. If
+the outcome cannot be persisted, retrying after lease expiry is at-least-once
+and may deliver a duplicate.
 
 ## Invariants
 
@@ -110,7 +115,7 @@ in logs.
   enter a new order.
 - In the MVP, `available` is derived from `is_published`; `availability_status`
   is not a second stored availability flag.
-- A cart quantity is a positive integer; no stock ceiling is applied.
+- A cart quantity is a positive safe integer; no stock ceiling is applied.
 - Delivery requires a non-empty address; pickup does not.
 - An order is created only from a non-empty cart after product publication and
   price revalidation.

@@ -74,6 +74,11 @@ const SYSTEM_MESSAGES = Object.freeze({
     ru: 'Невозможно изменить статус заказа на это состояние.',
     en: 'This order status transition is not allowed.',
   }),
+  ORDER_STATUS_CONFLICT: Object.freeze({
+    kk: 'Тапсырыс мәртебесі өзгеріп кетті. Қайта тексеріп көріңіз.',
+    ru: 'Статус заказа уже изменился. Проверьте его и повторите попытку.',
+    en: 'The order status changed. Review it and try again.',
+  }),
   STATUS_PERSISTENCE_FAILED: Object.freeze({
     kk: 'Тапсырыс мәртебесін сақтау мүмкін болмады.',
     ru: 'Не удалось сохранить статус заказа.',

@@ -146,12 +146,17 @@ each configured administrator with `is_active = true`.
 1. **Given** an order is created successfully, **When** notification processing
    runs, **Then** each configured administrator with `is_active = true` receives
    the order identifier, items, quantities, total, customer identity, phone,
-   and fulfilment details.
+   and fulfilment details; identity uses the customer's display name, username,
+   or Telegram ID, in that order.
 2. **Given** an administrator notification cannot be delivered, **When** the
    order remains created, **Then** the failure is logged and the order remains
    retrievable for later processing.
 3. **Given** a notification contains customer information, **When** it is
    generated, **Then** it contains only data required for fulfilment.
+4. **Given** Telegram accepted a notification but its delivered state could not
+   be persisted, **When** an active administrator retries after the recovery
+   lease expires, **Then** delivery is attempted at least once and a duplicate
+   is explicitly possible.
 
 ### Edge Cases
 
@@ -184,8 +189,10 @@ each configured administrator with `is_active = true`.
   13 digits, have a valid EAN-13 check digit, and use a prefix allowed by
   protected configuration.
 - **FR-003**: The system MUST allow a customer to add, update, and remove
-  products in a personal cart.
-- **FR-004**: The system MUST recalculate cart totals after every cart change.
+  products in a personal cart, but MUST reject adding a product while it is
+  hidden, including when that product already has a cart line.
+- **FR-004**: The system MUST recalculate cart totals after every cart change
+  and reject line or aggregate totals that are not safe integers.
 - **FR-006**: The system MUST require a non-empty cart, a phone number obtained
   through a verified Telegram contact-sharing event or explicit consent with
   `phone_consent.confirmed = true`, and a fulfilment choice before creating an
@@ -207,14 +214,21 @@ each configured administrator with `is_active = true`.
 - **FR-012**: The system MUST notify every configured administrator with
   `is_active = true` through Telegram after successful order creation.
 - **FR-013**: The system MUST preserve an order when notification delivery
-  fails and MUST record the failure for diagnosis and retry handling.
+  fails and MUST record the failure for diagnosis and retry handling. Retry
+  attempts MUST recheck that the recipient administrator is active. If Telegram
+  accepted a message but the delivery-state write failed, the system MUST keep
+  the outcome recoverable and retry at least once after a 60-second lease;
+  duplicates are possible because Telegram delivery and database persistence
+  cannot be committed atomically.
 - **FR-014**: The system MUST restrict catalog and order administration to
   configured Telegram administrator IDs.
 - **FR-015**: The system MUST support product create, edit, publish, and hide
   actions for authorized administrators.
 - **FR-016**: The system MUST allow `created → confirmed → completed`,
   allow `created` or `confirmed` to transition to `cancelled`, and reject all
-  other status transitions; `completed` MUST be final.
+  other status transitions; `completed` MUST be final. A transition MUST
+  condition its write on the status previously read and report a conflict if
+  another transition has already changed it.
 - **FR-017**: The system MUST expose a payment-provider contract without
   requiring payment processing in this MVP.
 - **FR-018**: The system MUST expose an order post-processing extension point

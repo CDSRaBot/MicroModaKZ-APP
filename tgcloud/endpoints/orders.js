@@ -2,6 +2,7 @@ import { getVerifiedTelegramId } from '../lib/auth.js';
 import { createOrderService, OrderValidationError } from '../lib/orders.js';
 import { getMessage, selectLocale } from '../lib/localization.js';
 import { deliverNotification } from '../lib/notifications.js';
+import { createLogger } from '../lib/logging.js';
 
 export class OrderEndpointError extends Error {
   constructor(code, description, parameters = {}) {
@@ -31,7 +32,7 @@ export function createOrderEndpoint({ repository, options } = {}) {
   };
 }
 
-async function createRuntimeRepository(api) {
+async function createRuntimeRepository(api, logger) {
   const { default: db, and, eq } = await import('sdk/db');
   const { customers, carts, cart_items, products, orders, administrators, notification_deliveries } = await import('../schema.js');
   const repository = {
@@ -56,6 +57,35 @@ async function createRuntimeRepository(api) {
       const [notification] = await db.insert(notification_deliveries).values(row).returning().run();
       return notification;
     },
+    claimNotificationAttempt: async (id, claim) => {
+      const result = await db.update(notification_deliveries)
+        .set({
+          status: 'pending',
+          attempt_count: claim.attempt_count,
+          last_error: claim.last_error,
+          sent_at: null,
+          updated_at: claim.updated_at,
+          next_attempt_at: claim.next_attempt_at,
+        })
+        .where(and(
+          eq(notification_deliveries.id, id),
+          eq(notification_deliveries.status, claim.expected_status),
+          eq(notification_deliveries.attempt_count, claim.expected_attempt_count),
+        ))
+        .run();
+      return result.rowsAffected === 1;
+    },
+    updateNotification: async (id, changes, claim) => {
+      const result = await db.update(notification_deliveries)
+        .set(changes)
+        .where(and(
+          eq(notification_deliveries.id, id),
+          eq(notification_deliveries.status, claim.expected_status),
+          eq(notification_deliveries.attempt_count, claim.expected_attempt_count),
+        ))
+        .run();
+      return result.rowsAffected === 1;
+    },
   };
   repository.deliverNotification = async ({ notification, order, customer, language, now }) =>
     deliverNotification({
@@ -66,6 +96,7 @@ async function createRuntimeRepository(api) {
       customer,
       language,
       now,
+      logger,
     });
   return repository;
 }
@@ -76,7 +107,10 @@ export default async function ordersEndpoint(input, ctx) {
   getVerifiedTelegramId(ctx);
   try {
     const { api } = await import('sdk');
-    return await createOrderEndpoint({ repository: await createRuntimeRepository(api) })(input, ctx);
+    const logger = createLogger();
+    return await createOrderEndpoint({
+      repository: await createRuntimeRepository(api, logger),
+    })(input, ctx);
   } catch (error) {
     const { EndpointError } = await import('sdk');
     if (error instanceof OrderEndpointError) {

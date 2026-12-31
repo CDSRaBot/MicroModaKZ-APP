@@ -1,5 +1,5 @@
 import { api, db } from 'sdk';
-import { eq } from 'sdk/db';
+import { and, asc, eq, gt, inArray, isNull, lte, or } from 'sdk/db';
 import { getHandlerTelegramId, requireActiveHandlerAdministrator } from '../lib/auth.js';
 import { CatalogError, createCatalogAdminService } from '../lib/catalog.js';
 import { getMessage, selectLocale } from '../lib/localization.js';
@@ -51,10 +51,13 @@ function createRuntimeRepositories() {
       async findOrderById(orderId) {
         return await db.select().from(orders).where(eq(orders.order_id, orderId)).get();
       },
-      async updateOrderStatus(orderId, status, updatedAt) {
+      async updateOrderStatus(orderId, status, updatedAt, expectedStatus) {
         const [order] = await db.update(orders)
           .set({ status, updated_at: updatedAt })
-          .where(eq(orders.order_id, orderId))
+          .where(and(
+            eq(orders.order_id, orderId),
+            eq(orders.status, expectedStatus),
+          ))
           .returning()
           .run();
         return order;
@@ -65,17 +68,73 @@ function createRuntimeRepositories() {
       },
     },
     notification: {
-      async findFailedNotifications(orderId) {
-        const rows = await db.select().from(notification_deliveries).where(
-          eq(notification_deliveries.status, 'failed'),
-        ).all();
-        return orderId ? rows.filter((row) => row.order_id === orderId) : rows;
+      async findNotificationRetryCandidates(orderId, now, afterId, limit) {
+        const retryable = or(
+          and(
+            eq(notification_deliveries.status, 'failed'),
+            inArray(notification_deliveries.last_error, [
+              'BOT_API_RATE_LIMIT',
+              'BOT_API_UNAVAILABLE',
+              'BOT_API_UNKNOWN',
+            ]),
+            lte(notification_deliveries.next_attempt_at, now),
+          ),
+          and(
+            eq(notification_deliveries.status, 'pending'),
+            eq(notification_deliveries.attempt_count, 0),
+            isNull(notification_deliveries.last_error),
+          ),
+          and(
+            eq(notification_deliveries.status, 'pending'),
+            gt(notification_deliveries.attempt_count, 0),
+            eq(notification_deliveries.last_error, 'DELIVERY_OUTCOME_UNKNOWN'),
+            lte(notification_deliveries.next_attempt_at, now),
+          ),
+        );
+        const filters = [
+          retryable,
+          gt(notification_deliveries.id, afterId),
+        ];
+        if (orderId) filters.push(eq(notification_deliveries.order_id, orderId));
+        return await db.select().from(notification_deliveries)
+          .where(and(...filters))
+          .orderBy(asc(notification_deliveries.id))
+          .limit(limit)
+          .all();
       },
-      async updateNotification(id, changes) {
-        return await db.update(notification_deliveries)
-          .set(changes)
-          .where(eq(notification_deliveries.id, id))
+      async findAdministratorByTelegramId(telegramId) {
+        return await db.select().from(administrators)
+          .where(eq(administrators.telegram_id, telegramId))
+          .get();
+      },
+      async claimNotificationAttempt(id, claim) {
+        const result = await db.update(notification_deliveries)
+          .set({
+            status: 'pending',
+            attempt_count: claim.attempt_count,
+            last_error: claim.last_error,
+            sent_at: null,
+            updated_at: claim.updated_at,
+            next_attempt_at: claim.next_attempt_at,
+          })
+          .where(and(
+            eq(notification_deliveries.id, id),
+            eq(notification_deliveries.status, claim.expected_status),
+            eq(notification_deliveries.attempt_count, claim.expected_attempt_count),
+          ))
           .run();
+        return result.rowsAffected === 1;
+      },
+      async updateNotification(id, changes, claim) {
+        const result = await db.update(notification_deliveries)
+          .set(changes)
+          .where(and(
+            eq(notification_deliveries.id, id),
+            eq(notification_deliveries.status, claim.expected_status),
+            eq(notification_deliveries.attempt_count, claim.expected_attempt_count),
+          ))
+          .run();
+        return result.rowsAffected === 1;
       },
       async findCustomerById(id) {
         return await db.select().from(customers).where(eq(customers.id, id)).get();
@@ -166,6 +225,8 @@ export async function handleMessage(message, ctx = {}, dependencies = {}) {
       ? 'ADMIN_NOT_AUTHORIZED'
       : code === 'ORDER_NOT_FOUND'
         ? 'ORDER_NOT_FOUND'
+        : code === 'ORDER_STATUS_CONFLICT'
+          ? 'ORDER_STATUS_CONFLICT'
         : code === 'INVALID_STATUS_TRANSITION'
           ? 'INVALID_STATUS_TRANSITION'
           : code === 'STATUS_PERSISTENCE_FAILED'

@@ -137,40 +137,54 @@ export async function transitionOrderStatus(repository, actorTelegramId, input, 
   const now = options.now instanceof Date ? options.now : new Date();
   const updateOrder = statusRepositoryMethod(repository, 'updateOrderStatus');
   const insertHistory = statusRepositoryMethod(repository, 'insertOrderStatusHistory');
+  let updatedOrder;
   try {
-    await updateOrder(request.order_id, request.target_status, now);
-    try {
-      await insertHistory({
-        order_id: request.order_id,
-        previous_status: previousStatus,
-        next_status: request.target_status,
-        actor_telegram_id: actorTelegramId,
-        reason: request.reason,
-        created_at: now,
-      });
-    } catch (historyError) {
-      try {
-        await updateOrder(request.order_id, previousStatus, now);
-      } catch (compensationError) {
-        options.logger?.error?.('order_status_recovery_failed', {
-          event: 'order_status_recovery_failed',
-          order_id: request.order_id,
-          actor_id: actorTelegramId,
-          status: request.target_status,
-          failure_code: 'STATUS_PERSISTENCE_FAILED',
-        });
-        const failure = new OrderStatusError('STATUS_PERSISTENCE_FAILED');
-        failure.cause = compensationError;
-        throw failure;
-      }
-      const failure = new OrderStatusError('STATUS_PERSISTENCE_FAILED');
-      failure.cause = historyError;
-      throw failure;
-    }
+    updatedOrder = await updateOrder(
+      request.order_id,
+      request.target_status,
+      now,
+      previousStatus,
+    );
   } catch (error) {
-    if (error instanceof OrderStatusError) throw error;
     if (conflictSignal(error)) throw new OrderStatusError('ORDER_STATUS_CONFLICT');
     throw error;
+  }
+  if (!updatedOrder) throw new OrderStatusError('ORDER_STATUS_CONFLICT');
+
+  try {
+    const historyRecord = await insertHistory({
+      order_id: request.order_id,
+      previous_status: previousStatus,
+      next_status: request.target_status,
+      actor_telegram_id: actorTelegramId,
+      reason: request.reason,
+      created_at: now,
+    });
+    if (!historyRecord) throw new Error('Order status history insert returned no record.');
+  } catch (historyError) {
+    try {
+      const restoredOrder = await updateOrder(
+        request.order_id,
+        previousStatus,
+        now,
+        request.target_status,
+      );
+      if (!restoredOrder) throw new Error('Order changed before status compensation.');
+    } catch (compensationError) {
+      options.logger?.error?.('order_status_recovery_failed', {
+        event: 'order_status_recovery_failed',
+        order_id: request.order_id,
+        actor_id: actorTelegramId,
+        status: request.target_status,
+        failure_code: 'STATUS_PERSISTENCE_FAILED',
+      });
+      const failure = new OrderStatusError('STATUS_PERSISTENCE_FAILED');
+      failure.cause = compensationError;
+      throw failure;
+    }
+    const failure = new OrderStatusError('STATUS_PERSISTENCE_FAILED');
+    failure.cause = historyError;
+    throw failure;
   }
   return {
     ok: true,
@@ -217,12 +231,31 @@ async function buildSnapshot(repository, cart, language) {
   return { items, total_kzt: total, language };
 }
 
+function orderResponse(order, request, fallbackSnapshot) {
+  return {
+    order_id: order.order_id,
+    status: order.status ?? 'created',
+    items: order.items_snapshot ?? fallbackSnapshot?.items,
+    total_kzt: order.total_kzt ?? fallbackSnapshot?.total_kzt,
+    fulfilment: {
+      type: order.fulfilment_type ?? request.fulfilment_type,
+      address: order.delivery_address ?? request.delivery_address,
+      comment: order.delivery_comment ?? request.delivery_comment,
+    },
+    submission_id: order.submission_id ?? request.submission_id,
+  };
+}
+
 export async function createOrder(repository, telegramId, input, options = {}) {
   const request = normalizeOrderInput(input);
   const customer = assertCustomer(
     await required(repository, 'findCustomerByTelegramId')(telegramId),
     telegramId,
   );
+  const findOrderBySubmission = required(repository, 'findOrderByCustomerSubmission');
+  const existingOrder = await findOrderBySubmission(customer.id, request.submission_id);
+  if (existingOrder) return orderResponse(existingOrder, request);
+
   const cart = await required(repository, 'findCartByCustomerId')(customer.id);
   if (!cart || cart.customer_id !== customer.id) throw new OrderValidationError('EMPTY_CART');
   const snapshot = await buildSnapshot(repository, cart, request.language);
@@ -245,9 +278,10 @@ export async function createOrder(repository, telegramId, input, options = {}) {
   try {
     order = await available(repository, ['insertOrder', 'createOrder'])(row);
   } catch (error) {
-    if (conflictSignal(error) && typeof repository.findOrderByCustomerSubmission === 'function') {
-      order = await repository.findOrderByCustomerSubmission(customer.id, request.submission_id);
+    if (conflictSignal(error)) {
+      order = await findOrderBySubmission(customer.id, request.submission_id);
       if (!order) throw error;
+      return orderResponse(order, request);
     } else {
       throw error;
     }
@@ -292,18 +326,7 @@ export async function createOrder(repository, telegramId, input, options = {}) {
       }
     }
   }
-  return {
-    order_id: order.order_id,
-    status: order.status ?? 'created',
-    items: order.items_snapshot ?? snapshot.items,
-    total_kzt: order.total_kzt ?? snapshot.total_kzt,
-    fulfilment: {
-      type: order.fulfilment_type ?? request.fulfilment_type,
-      address: order.delivery_address ?? request.delivery_address,
-      comment: order.delivery_comment ?? request.delivery_comment,
-    },
-    submission_id: order.submission_id ?? request.submission_id,
-  };
+  return orderResponse(order, request, snapshot);
 }
 
 export function createOrderService(repository, options = {}) {

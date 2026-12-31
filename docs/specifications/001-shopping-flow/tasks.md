@@ -331,6 +331,30 @@ for SDK, database, Bot API, migration, or webhook behavior.
   and integration scenarios for the catalog-to-order vertical slice; depends
   on T048
 
+## Phase 10: Contract and Flow Audit Remediation
+
+**Purpose**: Close all eight locally verifiable contract and data-flow findings
+from the shopping-flow audit. These tasks have deterministic local regression
+coverage; runtime SDK/database/Bot API behavior remains subject to T045.
+
+- [X] [T050](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/88) [A4] Reject `add` for hidden products even when a cart line already exists; preserve the existing line and add regression coverage in `test/unit/cart.test.mjs`
+- [X] [T051](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/87) [A8] Guard cart line multiplication, aggregate totals, and quantity increments with safe-integer checks; cover overflow boundaries in `test/unit/cart.test.mjs`; depends on T050
+- [X] [T052](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/86) [A1] Return an existing order for a validated customer/submission key before cart or product validation; preserve the stored response and avoid replay side effects; cover changed/empty cart replay in `test/unit/orders.test.mjs`
+- [X] [T053](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/89) [A3] Compare-and-set order status against the previously read state, reject stale transitions, and compensate history failure without overwriting newer status; cover concurrent status changes in `test/unit/orders.test.mjs`; depends on T052
+- [X] [T054](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/84) [A6] Include one minimal customer identifier (display name, username, or Telegram ID) in localized administrator order notifications; test required output in `test/contracts/notifications.contract.test.mjs`
+- [X] [T055](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/85) [A5] Log production notification delivery failures from the delivery service using redacted structured fields; verify Bot API failure logging and privacy in `test/contracts/notification-delivery.contract.test.mjs` and `test/integration/shopping-flow.integration.test.mjs`; depends on T054
+- [X] [T056](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/90) [A7] Recheck current administrator active state before retrying each notification and exclude inactive recipients; cover deactivation in `test/contracts/notification-delivery.contract.test.mjs`; depends on T055
+- [X] [T057](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/83) [A2] Claim notification attempts with compare-and-set and a 60-second lease, persist uncertain outcomes, and retry at-least-once after lease expiry with explicit duplicate-risk logging; cover persistence failure and retry in `test/contracts/notification-delivery.contract.test.mjs`; depends on T054-T056
+
+## Phase 11: Memory and Concurrent State Hardening
+
+**Purpose**: Bound notification retry memory and ensure competing notification
+or cart operations cannot overwrite or lose newer persisted state.
+
+- [X] [T058](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/91) Page eligible notification retry candidates in ascending ID order with a maximum batch of 100; verify bounded page size and scanning past inactive recipients in `test/contracts/notification-delivery.contract.test.mjs`
+- [X] [T059](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/92) Persist delivery outcomes only when notification state and claimed attempt count still match; a stale attempt returns skipped and cannot overwrite a newer result; test a send that crosses lease expiry in `test/contracts/notification-delivery.contract.test.mjs`
+- [X] [T060](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/93) Make cart creation, add, update, and remove atomic database operations; guard concurrent-add overflow and verify no lost increments in `test/unit/cart.test.mjs`; keep DB adapter behavior behind the repository boundary
+
 ## Dependencies and Execution Order
 
 ### Phase Dependencies
@@ -342,6 +366,13 @@ for SDK, database, Bot API, migration, or webhook behavior.
 - Local Test Foundation T047 has no Serverless prerequisite and should be
   completed before T048; T049 depends on T048. Runtime-only limitations remain
   explicitly pending until a token is available.
+- Audit remediations T050-T057 have local regression tests and do not require a
+  Serverless token to validate business logic. T051 follows T050, T053 follows
+  T052, and T055-T057 follow the notification-rendering/production-logging/
+  active-recipient sequence. T045 remains the gate for live database and Bot
+  API evidence; no migration is claimed complete by local tests.
+- T058-T060 are independent of each other and use local repository doubles;
+  SDK SQL behavior and live concurrency remain part of the T045 runtime gate.
 
 ### User Story Dependency Graph
 

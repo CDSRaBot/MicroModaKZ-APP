@@ -55,10 +55,10 @@ export function createCartEndpoint({ repository } = {}) {
     if (!repository) throw new TypeError('Cart repository is required.');
     try {
       const service = createCartService(repository);
-      if (request.operation === 'get') return service.get(telegramId);
-      if (request.operation === 'add') return service.add(telegramId, request.product_id, request.quantity);
-      if (request.operation === 'update') return service.update(telegramId, request.product_id, request.quantity);
-      return service.remove(telegramId, request.product_id);
+      if (request.operation === 'get') return await service.get(telegramId);
+      if (request.operation === 'add') return await service.add(telegramId, request.product_id, request.quantity);
+      if (request.operation === 'update') return await service.update(telegramId, request.product_id, request.quantity);
+      return await service.remove(telegramId, request.product_id);
     } catch (error) {
       if (error instanceof CartEndpointError) throw error;
       if (error.code === 'PRODUCT_HIDDEN') {
@@ -76,36 +76,57 @@ export function createCartEndpoint({ repository } = {}) {
 }
 
 async function createRuntimeRepository() {
-  const { default: db, and, eq, sql } = await import('sdk/db');
+  const { default: db, eq } = await import('sdk/db');
   const { customers, carts, cart_items, products } = await import('../schema.js');
   return {
     findCustomerByTelegramId: async (id) => await db.select().from(customers).where(eq(customers.telegram_id, id)).get(),
     findCartByCustomerId: async (id) => await db.select().from(carts).where(eq(carts.customer_id, id)).get(),
     createCart: async (row) => {
-      const [cart] = await db.insert(carts).values(row).returning().run();
+      const [cart] = await db.insert(carts)
+        .values(row)
+        .onConflictDoUpdate({
+          target: carts.customer_id,
+          set: { customer_id: row.customer_id },
+        })
+        .returning()
+        .run();
       return cart;
     },
     findCartItemsByCartId: async (id) => await db.select().from(cart_items).where(eq(cart_items.cart_id, id)).all(),
-    findCartItem: async (cartId, productId) => {
-      const rows = await db.select().from(cart_items).where(eq(cart_items.cart_id, cartId)).all();
-      return rows.find((row) => row.product_id === productId) ?? null;
-    },
     findProductById: async (id) => await db.select().from(products).where(eq(products.id, id)).get(),
-    incrementCartItem: async (cartId, productId, quantity) => await db.update(cart_items)
-      .set({ quantity: sql`${cart_items.quantity} + ${quantity}` })
-      .where(and(eq(cart_items.cart_id, cartId), eq(cart_items.product_id, productId)))
+    addCartItemAtomic: async (row) => {
+      const result = await db.run(
+        'INSERT INTO cart_items (cart_id, product_id, quantity) '
+          + 'VALUES (:cart_id, :product_id, :quantity) '
+          + 'ON CONFLICT(cart_id, product_id) DO UPDATE '
+          + 'SET quantity = cart_items.quantity + excluded.quantity '
+          + 'WHERE cart_items.quantity <= :max_quantity - excluded.quantity '
+          + 'RETURNING quantity',
+        {
+          ':cart_id': row.cart_id,
+          ':product_id': row.product_id,
+          ':quantity': row.quantity,
+          ':max_quantity': Number.MAX_SAFE_INTEGER,
+        },
+      );
+      return result.rows[0]?.quantity ?? null;
+    },
+    setCartItemAtomic: async (row) => {
+      return await db.run(
+        'INSERT INTO cart_items (cart_id, product_id, quantity) '
+          + 'VALUES (:cart_id, :product_id, :quantity) '
+          + 'ON CONFLICT(cart_id, product_id) DO UPDATE '
+          + 'SET quantity = excluded.quantity',
+        {
+          ':cart_id': row.cart_id,
+          ':product_id': row.product_id,
+          ':quantity': row.quantity,
+        },
+      );
+    },
+    deleteCartItem: async (cartId, productId) => await db.delete(cart_items)
+      .where(eq(cart_items.cart_id, cartId), eq(cart_items.product_id, productId))
       .run(),
-    upsertCartItem: async (row) => {
-      const current = await db.select().from(cart_items).where(eq(cart_items.cart_id, row.cart_id)).all();
-      const item = current.find((candidate) => candidate.product_id === row.product_id);
-      if (item) return await db.update(cart_items).set({ quantity: row.quantity }).where(eq(cart_items.id, item.id)).run();
-      return await db.insert(cart_items).values(row).run();
-    },
-    deleteCartItem: async (cartId, productId) => {
-      const rows = await db.select().from(cart_items).where(eq(cart_items.cart_id, cartId)).all();
-      const item = rows.find((row) => row.product_id === productId);
-      if (item) await db.delete(cart_items).where(eq(cart_items.id, item.id)).run();
-    },
   };
 }
 

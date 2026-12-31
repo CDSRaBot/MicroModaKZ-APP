@@ -141,33 +141,71 @@ test('rejects unsafe line totals instead of writing imprecise money', async () =
   await assert.rejects(createOrderService(repo).create(1001, input()), { code: 'INVALID_INPUT' });
 });
 
-test('replays only an explicit uniqueness conflict and does not duplicate notifications', async () => {
+test('replays an existing submission without depending on the current cart', async () => {
   const repo = repository();
   const service = createOrderService(repo, { idFactory: () => 'ord-fixed' });
   const first = await service.create(1001, input());
+  repo.state.items = [];
+  repo.state.products[0].is_published = false;
   const second = await service.create(1001, { ...input(), phone: '87009998877', language: 'kk' });
   assert.equal(second.order_id, first.order_id);
+  assert.deepEqual(second.items, first.items);
+  assert.equal(second.total_kzt, first.total_kzt);
   assert.equal(repo.state.orders.length, 1);
   assert.equal(repo.state.notifications.length, 2);
-  assert.equal(repo.state.customer.phone, '+77009998877');
-  assert.equal(repo.state.customer.language, 'kk');
+  assert.equal(repo.state.customer.phone, '+77001234567');
+  assert.equal(repo.state.customer.language, 'en');
 });
 
-test('retries customer persistence after an insert succeeds but profile update fails', async () => {
+test('a concurrent submission conflict returns the winning order without side effects', async () => {
   const repo = repository();
-  const originalUpdate = repo.updateCustomer;
+  let profileWrites = 0;
+  let notificationWrites = 0;
+  let deliveries = 0;
+  repo.updateCustomer = async () => { profileWrites += 1; };
+  repo.insertNotification = async () => { notificationWrites += 1; };
+  repo.deliverNotification = async () => { deliveries += 1; };
+  repo.insertOrder = async (row) => {
+    const winner = {
+      ...row,
+      order_id: 'ord-winner',
+      phone: '+77001112233',
+      fulfilment_type: 'delivery',
+      delivery_address: 'Winner address',
+      items_snapshot: [{ product_id: '2000000000008', name: 'Winner item', quantity: 1, unit_price_kzt: 900, line_total_kzt: 900 }],
+      total_kzt: 900,
+    };
+    repo.state.orders.push(winner);
+    const error = new Error('unique constraint conflict');
+    error.code = 'CONFLICT';
+    throw error;
+  };
+
+  const result = await createOrderService(repo, { idFactory: () => 'ord-loser' }).create(1001, input());
+
+  assert.equal(result.order_id, 'ord-winner');
+  assert.equal(result.total_kzt, 900);
+  assert.equal(result.fulfilment.type, 'delivery');
+  assert.equal(result.fulfilment.address, 'Winner address');
+  assert.equal(repo.state.orders.length, 1);
+  assert.equal(profileWrites, 0);
+  assert.equal(notificationWrites, 0);
+  assert.equal(deliveries, 0);
+});
+
+test('idempotent replay succeeds after profile persistence fails without repeating profile writes', async () => {
+  const repo = repository();
   let attempts = 0;
-  repo.updateCustomer = async (...args) => {
+  repo.updateCustomer = async () => {
     attempts += 1;
-    if (attempts === 1) throw new Error('profile write unavailable');
-    return originalUpdate(...args);
+    throw new Error('profile write unavailable');
   };
   const service = createOrderService(repo, { idFactory: () => 'ord-profile-retry' });
   await assert.rejects(service.create(1001, input()), /profile write unavailable/);
   const replay = await service.create(1001, input());
   assert.equal(replay.order_id, 'ord-profile-retry');
-  assert.equal(repo.state.customer.phone, '+77001234567');
-  assert.equal(attempts, 2);
+  assert.equal(repo.state.customer.phone, '+77009998877');
+  assert.equal(attempts, 1);
 });
 
 test('transitions orders and records status history', async () => {
@@ -175,11 +213,16 @@ test('transitions orders and records status history', async () => {
   repo.state.orders.push({ order_id: 'ord-status', status: 'created' });
   repo.state.history = [];
   repo.findOrderById = async (orderId) => repo.state.orders.find((order) => order.order_id === orderId) ?? null;
-  repo.updateOrderStatus = async (orderId, status) => {
+  repo.updateOrderStatus = async (orderId, status, updatedAt, expectedStatus) => {
     const order = repo.state.orders.find((candidate) => candidate.order_id === orderId);
+    if (order.status !== expectedStatus) return null;
     order.status = status;
+    return order;
   };
-  repo.insertOrderStatusHistory = async (row) => repo.state.history.push(row);
+  repo.insertOrderStatusHistory = async (row) => {
+    repo.state.history.push(row);
+    return row;
+  };
 
   const result = await transitionOrderStatus(repo, 9001, {
     order_id: 'ord-status',
@@ -202,6 +245,43 @@ test('transitions orders and records status history', async () => {
     reason: 'Payment verified',
     created_at: repo.state.history[0].created_at,
   });
+});
+
+test('compare-and-set allows only one concurrent transition from the same status', async () => {
+  const repo = repository();
+  repo.state.orders.push({ order_id: 'ord-concurrent', status: 'created' });
+  repo.state.history = [];
+  let readCount = 0;
+  let releaseReads;
+  const readsComplete = new Promise((resolve) => { releaseReads = resolve; });
+  repo.findOrderById = async (orderId) => {
+    const storedOrder = repo.state.orders.find((order) => order.order_id === orderId);
+    const snapshot = storedOrder ? { ...storedOrder } : null;
+    readCount += 1;
+    if (readCount === 2) releaseReads();
+    await readsComplete;
+    return snapshot;
+  };
+  repo.updateOrderStatus = async (orderId, status, updatedAt, expectedStatus) => {
+    const order = repo.state.orders.find((candidate) => candidate.order_id === orderId);
+    if (order.status !== expectedStatus) return null;
+    order.status = status;
+    return order;
+  };
+  repo.insertOrderStatusHistory = async (row) => {
+    repo.state.history.push(row);
+    return row;
+  };
+
+  const outcomes = await Promise.allSettled([
+    transitionOrderStatus(repo, 9001, { order_id: 'ord-concurrent', target_status: 'confirmed' }),
+    transitionOrderStatus(repo, 9002, { order_id: 'ord-concurrent', target_status: 'cancelled' }),
+  ]);
+  assert.equal(outcomes.filter((outcome) => outcome.status === 'fulfilled').length, 1);
+  assert.equal(outcomes.filter((outcome) => outcome.status === 'rejected'
+    && outcome.reason.code === 'ORDER_STATUS_CONFLICT').length, 1);
+  assert.equal(repo.state.history.length, 1);
+  assert.equal(repo.state.history[0].next_status, repo.state.orders[0].status);
 });
 
 test('rejects invalid and terminal transitions without writes', async () => {
@@ -228,8 +308,11 @@ test('compensates order status when history persistence fails', async () => {
   repo.state.orders.push({ order_id: 'ord-recovery', status: 'created' });
   repo.state.history = [];
   repo.findOrderById = async (orderId) => repo.state.orders.find((order) => order.order_id === orderId) ?? null;
-  repo.updateOrderStatus = async (orderId, status) => {
-    repo.state.orders.find((order) => order.order_id === orderId).status = status;
+  repo.updateOrderStatus = async (orderId, status, updatedAt, expectedStatus) => {
+    const order = repo.state.orders.find((candidate) => candidate.order_id === orderId);
+    if (order.status !== expectedStatus) return null;
+    order.status = status;
+    return order;
   };
   repo.insertOrderStatusHistory = async () => { throw new Error('history unavailable'); };
 
@@ -245,10 +328,13 @@ test('reports status persistence failure when compensation also fails', async ()
   repo.state.orders.push({ order_id: 'ord-unrecoverable', status: 'created' });
   repo.findOrderById = async (orderId) => repo.state.orders.find((order) => order.order_id === orderId) ?? null;
   let updateAttempts = 0;
-  repo.updateOrderStatus = async (orderId, status) => {
+  repo.updateOrderStatus = async (orderId, status, updatedAt, expectedStatus) => {
     updateAttempts += 1;
     if (updateAttempts === 2) throw new Error('compensation unavailable');
-    repo.state.orders.find((order) => order.order_id === orderId).status = status;
+    const order = repo.state.orders.find((candidate) => candidate.order_id === orderId);
+    if (order.status !== expectedStatus) return null;
+    order.status = status;
+    return order;
   };
   repo.insertOrderStatusHistory = async () => { throw new Error('history unavailable'); };
   const logs = [];

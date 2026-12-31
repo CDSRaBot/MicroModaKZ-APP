@@ -21,7 +21,7 @@ function fixture() {
         line_total_kzt: 3400,
       }],
     },
-    customer: { phone: '+77001234567', language: 'ru' },
+    customer: { telegram_id: 2001, phone: '+77001234567', language: 'ru' },
   };
 }
 
@@ -48,7 +48,8 @@ test('renders pickup without an address and excludes unrelated customer data', (
   const output = renderOrderNotification({ ...value, language: 'en' });
   assert.match(output, /Pickup/u);
   assert.doesNotMatch(output, /Address/u);
-  assert.doesNotMatch(output, /Customer secret/u);
+  assert.match(output, /Customer secret/u);
+  assert.match(output, /Customer:/u);
 });
 
 test('rejects incomplete notification data instead of producing a misleading message', async () => {

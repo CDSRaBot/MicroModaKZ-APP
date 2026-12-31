@@ -72,7 +72,13 @@ function createIntegrationHarness() {
     async findProductById(id) {
       return state.products.find((product) => product.id === id) ?? null;
     },
-    async upsertCartItem(row) {
+    async addCartItemAtomic(row) {
+      const current = state.cartItems.find((item) => item.cart_id === row.cart_id && item.product_id === row.product_id);
+      if (current) current.quantity += row.quantity;
+      else state.cartItems.push({ id: state.cartItems.length + 1, ...row });
+      return state.cartItems.find((item) => item.cart_id === row.cart_id && item.product_id === row.product_id).quantity;
+    },
+    async setCartItemAtomic(row) {
       const current = state.cartItems.find((item) => item.cart_id === row.cart_id && item.product_id === row.product_id);
       if (current) current.quantity = row.quantity;
       else state.cartItems.push({ id: state.cartItems.length + 1, ...row });
@@ -98,12 +104,30 @@ function createIntegrationHarness() {
       state.notifications.push(notification);
       return notification;
     },
-    async updateNotification(id, changes) {
+    async updateNotification(id, changes, claim) {
       const notification = state.notifications.find((candidate) => candidate.id === id);
+      if (!notification
+        || notification.status !== claim.expected_status
+        || notification.attempt_count !== claim.expected_attempt_count) return false;
       Object.assign(notification, changes);
+      return true;
+    },
+    async claimNotificationAttempt(id, claim) {
+      const notification = state.notifications.find((candidate) => candidate.id === id);
+      if (!notification
+        || notification.status !== claim.expected_status
+        || notification.attempt_count !== claim.expected_attempt_count) return false;
+      Object.assign(notification, {
+        status: 'pending',
+        attempt_count: claim.attempt_count,
+        last_error: claim.last_error,
+        updated_at: claim.updated_at,
+        next_attempt_at: claim.next_attempt_at,
+      });
+      return true;
     },
     async deliverNotification({ notification, order, customer, language, now: deliveryTime }) {
-      const result = await deliverNotification({
+      await deliverNotification({
         api: telegramApi,
         repository,
         notification,
@@ -111,13 +135,7 @@ function createIntegrationHarness() {
         customer,
         language,
         now: deliveryTime,
-      });
-      logger.audit('notification.delivery', {
-        order_id: order.order_id,
-        result_category: result.ok ? 'success' : 'failure',
-        failure_code: result.failure_category,
-        phone: customer.phone,
-        address: order.delivery_address,
+        logger,
       });
     },
   };
@@ -161,6 +179,8 @@ test('catalog to order persists the order and records per-administrator Telegram
     { status: 'failed', last_error: 'BOT_API_BLOCKED' },
   ]);
   assert.deepEqual(harness.telegramCalls.map(({ chat_id }) => chat_id), [9001, 9002]);
-  assert.equal(harness.logLines.length, 2);
+  assert.equal(harness.logLines.length, 1);
   assert.ok(harness.logLines.every((line) => !line.includes('+77001234567') && !line.includes('Almaty, Abay 1')));
+  assert.match(harness.logLines[0], /notification_delivery_failed/u);
+  assert.match(harness.logLines[0], /BOT_API_BLOCKED/u);
 });
