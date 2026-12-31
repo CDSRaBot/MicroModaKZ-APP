@@ -35,3 +35,9 @@ The endpoint always derives ownership from `ctx.initData.user.id`; client
 identity fields are rejected. `unit_price_kzt` and `total_kzt` are calculated
 from the current product rows on every response. Endpoint errors use stable
 `code`, localized `description`, and optional `parameters.field` values.
+
+Cart creation is idempotent under the unique customer/cart key. `add` must
+atomically add to the persisted quantity (rather than read then write), reject
+increments that exceed the safe-integer range, and preserve concurrent adds.
+`update` and `remove` each use a single database mutation without a prior
+read-modify-write sequence.

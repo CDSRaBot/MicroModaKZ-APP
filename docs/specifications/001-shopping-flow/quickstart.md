@@ -11,6 +11,24 @@ apply migrations or deploy code automatically.
 3. A test Telegram user, at least two configured administrator IDs, and test
    products.
 
+## Deployed module inventory
+
+The deployed JavaScript surface is:
+
+- `schema.js` — named SQLite table declarations;
+- `lib/auth.js`, `lib/cart.js`, `lib/catalog.js`, `lib/catalog-commands.js`,
+  `lib/localization.js`, `lib/logging.js`, `lib/notifications.js`,
+  `lib/orders.js`, and `lib/validation.js` — shared runtime modules;
+- `endpoints/catalog.js` — `POST /api/catalog`;
+- `endpoints/cart.js` — `POST /api/cart`;
+- `endpoints/orders.js` — `POST /api/orders`;
+- `handlers/message.js` — administrative slash/JSON commands and notification
+  retry;
+- `handlers/callback_query.js` — catalog publish/hide callback actions.
+
+Relative imports between deployed modules include the `.js` extension. Runtime
+modules import only `sdk`, `sdk/db`, and project modules under `tgcloud/`.
+
 ## Module boundary checklist
 
 Before accepting a deployed module, verify:
@@ -53,6 +71,18 @@ only deterministic fixtures and test doubles outside `tgcloud/`. Passing it is
 evidence for business rules and module contracts, not for platform-specific
 SDK or database behavior.
 
+The customer-path contract and end-to-end local adapter scenario can also be
+run directly:
+
+```powershell
+node --test test/contracts/shopping-flow.contract.test.mjs test/contracts/catalog-cart-order.contract.test.mjs test/integration/shopping-flow.integration.test.mjs
+```
+
+The integration scenario uses an in-memory repository, Telegram API double,
+logger sink, and notification delivery adapter. It verifies catalog-to-cart-to-
+order flow, persistence of the created order, per-administrator partial
+delivery state, and redaction of phone/address values from logs.
+
 Administrator authorization and status-transition scenarios are covered by the
 SDK-free contract fixture:
 
@@ -74,6 +104,20 @@ node --test test/contracts/notification-delivery.contract.test.mjs
 It verifies delivered records, retryable rate limits, non-retryable blocked
 administrators, attempt counts, and retry timestamps. It does not prove live
 Telegram credentials or network delivery.
+
+Notification retry and localization checks:
+
+```powershell
+node --test test/contracts/notification-delivery.contract.test.mjs test/contracts/notifications.contract.test.mjs
+```
+
+These scenarios verify that eligible retryable deliveries are selected without
+resending delivered or permanently failed records, that one administrator may
+succeed while another remains failed, and that the immutable order snapshot is
+rendered in `kk`, `ru`, and `en`. Retry logs contain only identifiers and
+failure categories; customer phone, address, and other payload fields must not
+appear. The functional delivery check is separate from the post-MVP statistical
+95% target and does not require a Serverless token.
 
 ## Extension contract compatibility checks
 
@@ -124,12 +168,20 @@ The local test suite and static checks are mandatory before opening a pull
 request. Runtime-only checks remain pending until Serverless access is
 available.
 
+The import and database-operation review for T041 must confirm that every
+terminal SDK operation (`.get()`, `.all()`, `.run()`, and `.returning()`)
+is awaited, including operations returned from runtime repository methods.
+Returning a raw terminal-operation promise from an adapter is not accepted as
+evidence of compliance.
+
 ## Runtime scenarios
 
 Use `npx tgcloud run` with the module names from the contracts. Example:
 
 ```powershell
 npx tgcloud run endpoints/catalog '{}' --ctx '{ initData: { user: { id: 1001 } } }'
+npx tgcloud run endpoints/cart '{"operation":"get"}' --ctx '{ initData: { user: { id: 1001 } } }'
+npx tgcloud run endpoints/orders '{"submission_id":"submission-runtime-1","phone":"+77001234567","phone_consent":{"confirmed":true,"source":"explicit"},"fulfilment":{"type":"pickup"},"language":"ru"}' --ctx '{ initData: { user: { id: 1001 } } }'
 ```
 
 The `--ctx` fixture represents context already verified by the Telegram
@@ -137,6 +189,41 @@ Serverless platform; it is not a client-supplied identity and must not be used
 as evidence that application code can trust an arbitrary `user.id`. Runtime
 validation MUST also cover missing or malformed `ctx.initData.user` and verify
 the platform's freshness/replay guarantees.
+
+For handler checks, use Telegram update payloads with `npx tgcloud run
+handlers/message` and `npx tgcloud run handlers/callback_query`. Handler
+identity must come from the platform-provided update/context boundary; do not
+use a client-supplied ID as an authorization substitute.
+
+Runtime prerequisites:
+
+- `npx tgcloud login` must have configured the project credentials;
+- the project must be linked to the intended bot;
+- the database schema must already be migrated before endpoint scenarios;
+- active administrator rows, customer/cart data, and test products must exist;
+- Bot API delivery scenarios require a reachable bot token and administrator
+  chats that can receive messages.
+
+Without a Serverless token, run all local tests and static checks, but mark
+runtime results as pending rather than simulating successful platform access.
+
+Expected application error codes include:
+
+- catalog: `AUTHENTICATION_REQUIRED`, `ADMIN_NOT_AUTHORIZED`,
+  `INVALID_INPUT`, `INVALID_AVAILABILITY`, `PRODUCT_NOT_FOUND`,
+  `PRODUCT_HIDDEN`, `INVALID_PRODUCT_ID`;
+- cart: `INVALID_INPUT`, `INVALID_PRODUCT_ID`, `INVALID_QUANTITY`,
+  `PRODUCT_NOT_FOUND`, `PRODUCT_HIDDEN`;
+- orders: `INVALID_INPUT`, `INVALID_SUBMISSION`, `INVALID_PHONE`,
+  `INVALID_PHONE_CONSENT`, `INVALID_FULFILMENT`,
+  `INVALID_DELIVERY_ADDRESS`, `EMPTY_CART`, `PRODUCT_NOT_FOUND`,
+  `PRODUCT_HIDDEN`;
+- administrator commands: `ADMIN_NOT_AUTHORIZED`, `ORDER_NOT_FOUND`,
+  `INVALID_STATUS`, `INVALID_STATUS_TRANSITION`,
+  `STATUS_PERSISTENCE_FAILED`, `NO_RETRYABLE_DELIVERIES`.
+
+Invalid platform init data remains a platform authentication failure and must
+not be converted into a generic application error.
 
 Verify:
 
@@ -149,8 +236,14 @@ Verify:
 5. Repeating the same `submission_id` returns the same order and creates no
    second order; a new key is independent.
 6. Notification records cover every active administrator and preserve orders
-   when one delivery fails. This is a functional check; statistical
-   measurement of the 95% target is deferred to a later load-validation stage.
+   when one delivery fails. Run the retry command as an active administrator
+   with and without an order ID, confirm eligible retryable failures are
+   processed, permanent failures and delivered records are skipped, and
+   localized retry errors are returned. Confirm that initial order creation
+   dispatches one delivery attempt per active administrator and that a
+   repeated submission does not resend existing notification records. This is
+   a functional check; statistical measurement of the 95% target is deferred
+   to a later load-validation stage.
 7. Only `created -> confirmed -> completed`, `created -> cancelled`, and
    `confirmed -> cancelled` succeed.
 8. Non-administrators cannot read or mutate catalog-management or order-status

@@ -59,6 +59,11 @@ const SYSTEM_MESSAGES = Object.freeze({
     ru: 'Заказ не найден.',
     en: 'Order not found.',
   }),
+  NO_RETRYABLE_DELIVERIES: Object.freeze({
+    kk: 'Қайта жіберуге дайын хабарламалар жоқ.',
+    ru: 'Нет уведомлений, готовых к повторной отправке.',
+    en: 'No notifications are ready for retry.',
+  }),
   ORDER_STATUS_UPDATED: Object.freeze({
     kk: 'Тапсырыс мәртебесі жаңартылды: {status}.',
     ru: 'Статус заказа обновлён: {status}.',
@@ -68,6 +73,11 @@ const SYSTEM_MESSAGES = Object.freeze({
     kk: 'Тапсырыс мәртебесін бұл күйге өзгертуге болмайды.',
     ru: 'Невозможно изменить статус заказа на это состояние.',
     en: 'This order status transition is not allowed.',
+  }),
+  ORDER_STATUS_CONFLICT: Object.freeze({
+    kk: 'Тапсырыс мәртебесі өзгеріп кетті. Қайта тексеріп көріңіз.',
+    ru: 'Статус заказа уже изменился. Проверьте его и повторите попытку.',
+    en: 'The order status changed. Review it and try again.',
   }),
   STATUS_PERSISTENCE_FAILED: Object.freeze({
     kk: 'Тапсырыс мәртебесін сақтау мүмкін болмады.',

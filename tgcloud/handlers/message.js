@@ -1,12 +1,13 @@
 import { api, db } from 'sdk';
-import { eq } from 'sdk/db';
+import { and, asc, eq, gt, inArray, isNull, lte, or } from 'sdk/db';
 import { getHandlerTelegramId, requireActiveHandlerAdministrator } from '../lib/auth.js';
 import { CatalogError, createCatalogAdminService } from '../lib/catalog.js';
 import { getMessage, selectLocale } from '../lib/localization.js';
 import { createLogger } from '../lib/logging.js';
 import { parseAdminCommand } from '../lib/catalog-commands.js';
 import { transitionOrderStatus } from '../lib/orders.js';
-import { administrators, order_status_history, orders, products } from '../schema.js';
+import { retryFailedNotifications } from '../lib/notifications.js';
+import { administrators, customers, notification_deliveries, order_status_history, orders, products } from '../schema.js';
 
 function repositoriesFrom(context) {
   return context?.repositories ?? context?.catalogRepositories ?? null;
@@ -24,7 +25,7 @@ function createRuntimeRepositories() {
   return {
     catalog: {
       async findProductById(id) {
-        return db.select().from(products).where(eq(products.id, id)).get();
+        return await db.select().from(products).where(eq(products.id, id)).get();
       },
       async insertProduct(value) {
         const [product] = await db.insert(products).values(value).returning().run();
@@ -41,19 +42,22 @@ function createRuntimeRepositories() {
     },
     administrator: {
       async findAdministratorByTelegramId(telegramId) {
-        return db.select().from(administrators)
+        return await db.select().from(administrators)
           .where(eq(administrators.telegram_id, telegramId))
           .get();
       },
     },
     order: {
       async findOrderById(orderId) {
-        return db.select().from(orders).where(eq(orders.order_id, orderId)).get();
+        return await db.select().from(orders).where(eq(orders.order_id, orderId)).get();
       },
-      async updateOrderStatus(orderId, status, updatedAt) {
+      async updateOrderStatus(orderId, status, updatedAt, expectedStatus) {
         const [order] = await db.update(orders)
           .set({ status, updated_at: updatedAt })
-          .where(eq(orders.order_id, orderId))
+          .where(and(
+            eq(orders.order_id, orderId),
+            eq(orders.status, expectedStatus),
+          ))
           .returning()
           .run();
         return order;
@@ -61,6 +65,79 @@ function createRuntimeRepositories() {
       async insertOrderStatusHistory(row) {
         const [history] = await db.insert(order_status_history).values(row).returning().run();
         return history;
+      },
+    },
+    notification: {
+      async findNotificationRetryCandidates(orderId, now, afterId, limit) {
+        const retryable = or(
+          and(
+            eq(notification_deliveries.status, 'failed'),
+            inArray(notification_deliveries.last_error, [
+              'BOT_API_RATE_LIMIT',
+              'BOT_API_UNAVAILABLE',
+              'BOT_API_UNKNOWN',
+            ]),
+            lte(notification_deliveries.next_attempt_at, now),
+          ),
+          and(
+            eq(notification_deliveries.status, 'pending'),
+            eq(notification_deliveries.attempt_count, 0),
+            isNull(notification_deliveries.last_error),
+          ),
+          and(
+            eq(notification_deliveries.status, 'pending'),
+            gt(notification_deliveries.attempt_count, 0),
+            eq(notification_deliveries.last_error, 'DELIVERY_OUTCOME_UNKNOWN'),
+            lte(notification_deliveries.next_attempt_at, now),
+          ),
+        );
+        const filters = [
+          retryable,
+          gt(notification_deliveries.id, afterId),
+        ];
+        if (orderId) filters.push(eq(notification_deliveries.order_id, orderId));
+        return await db.select().from(notification_deliveries)
+          .where(and(...filters))
+          .orderBy(asc(notification_deliveries.id))
+          .limit(limit)
+          .all();
+      },
+      async findAdministratorByTelegramId(telegramId) {
+        return await db.select().from(administrators)
+          .where(eq(administrators.telegram_id, telegramId))
+          .get();
+      },
+      async claimNotificationAttempt(id, claim) {
+        const result = await db.update(notification_deliveries)
+          .set({
+            status: 'pending',
+            attempt_count: claim.attempt_count,
+            last_error: claim.last_error,
+            sent_at: null,
+            updated_at: claim.updated_at,
+            next_attempt_at: claim.next_attempt_at,
+          })
+          .where(and(
+            eq(notification_deliveries.id, id),
+            eq(notification_deliveries.status, claim.expected_status),
+            eq(notification_deliveries.attempt_count, claim.expected_attempt_count),
+          ))
+          .run();
+        return result.rowsAffected === 1;
+      },
+      async updateNotification(id, changes, claim) {
+        const result = await db.update(notification_deliveries)
+          .set(changes)
+          .where(and(
+            eq(notification_deliveries.id, id),
+            eq(notification_deliveries.status, claim.expected_status),
+            eq(notification_deliveries.attempt_count, claim.expected_attempt_count),
+          ))
+          .run();
+        return result.rowsAffected === 1;
+      },
+      async findCustomerById(id) {
+        return await db.select().from(customers).where(eq(customers.id, id)).get();
       },
     },
   };
@@ -102,7 +179,21 @@ export async function handleMessage(message, ctx = {}, dependencies = {}) {
     if (actor === undefined) throw new CatalogError('ADMIN_NOT_AUTHORIZED');
     let result;
     let successMessage;
-    if (command.command === 'order.status') {
+    if (command.command === 'notification.retry') {
+      const administratorRepository = repositories?.administrator ?? repositories?.administratorRepository;
+      await requireActiveHandlerAdministrator(message, ctx, administratorRepository);
+      const notificationRepository = repositories?.notification ?? repositories?.notificationRepository;
+      if (!notificationRepository) throw new CatalogError('RUNTIME_ADAPTER_PENDING', 'Notification runtime adapter is not configured.');
+      result = await retryFailedNotifications({
+        api: dependencies.api ?? api,
+        repository: notificationRepository,
+        order_id: command.order_id,
+        language,
+        logger,
+      });
+      successMessage = JSON.stringify(result);
+      logger.audit('notification_retry_command', { command: command.command, order_id: command.order_id, result_category: 'success', processed_count: result.processed_count });
+    } else if (command.command === 'order.status') {
       const administratorRepository = repositories?.administrator ?? repositories?.administratorRepository;
       await requireActiveHandlerAdministrator(message, ctx, administratorRepository);
       const orderRepository = repositories?.order ?? repositories?.orderRepository;
@@ -120,9 +211,12 @@ export async function handleMessage(message, ctx = {}, dependencies = {}) {
     return result;
   } catch (error) {
     const code = error?.code ?? 'INVALID_PRODUCT_DATA';
-    logger.audit(command.command === 'order.status' ? 'order_status_command' : 'catalog_command', {
+    logger.audit(command.command === 'notification.retry'
+      ? 'notification_retry_command'
+      : command.command === 'order.status' ? 'order_status_command' : 'catalog_command', {
       command: command.command,
-      entity_type: command.command === 'order.status' ? 'order' : 'product',
+      entity_type: command.command === 'notification.retry'
+        ? 'notification' : command.command === 'order.status' ? 'order' : 'product',
       entity_id: command.order_id ?? command.product_id,
       result_category: 'failure',
       failure_code: code,
@@ -131,11 +225,15 @@ export async function handleMessage(message, ctx = {}, dependencies = {}) {
       ? 'ADMIN_NOT_AUTHORIZED'
       : code === 'ORDER_NOT_FOUND'
         ? 'ORDER_NOT_FOUND'
+        : code === 'ORDER_STATUS_CONFLICT'
+          ? 'ORDER_STATUS_CONFLICT'
         : code === 'INVALID_STATUS_TRANSITION'
           ? 'INVALID_STATUS_TRANSITION'
           : code === 'STATUS_PERSISTENCE_FAILED'
             ? 'STATUS_PERSISTENCE_FAILED'
-            : 'INVALID_INPUT';
+            : code === 'NO_RETRYABLE_DELIVERIES'
+            ? 'NO_RETRYABLE_DELIVERIES'
+              : 'INVALID_INPUT';
     const text = getMessage(messageKey, language);
     await (dependencies.api ?? api).sendMessage({ chat_id: message.chat.id, text });
     return { ok: false, code };

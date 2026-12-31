@@ -163,10 +163,15 @@ The successful result is:
 ```
 
 The handler records the actor and transition in `OrderStatusHistory` and
-updates the order status. The implementation must define failure handling for
-these related writes and must not report success when the resulting order and
-history state is inconsistent. Attempts to modify `completed` or make any
-other transition are rejected without a write.
+updates the order status with a compare-and-set condition on the previously
+read status. If the condition matches no row, the handler returns
+`ORDER_STATUS_CONFLICT` and records no history. If history persistence fails,
+the implementation attempts a compensating update only while the order still
+has the transition's target status; it must not overwrite a newer transition.
+If compensation also fails, it returns `STATUS_PERSISTENCE_FAILED`, logs a
+recovery failure, and requires operator reconciliation; it must not report
+success. Attempts to modify `completed` or make any other transition are
+rejected without a write.
 
 Order command failures use stable codes:
 
@@ -178,7 +183,9 @@ Order command failures use stable codes:
 
 ## Notification retry command
 
-An active administrator may retry failed notification deliveries:
+An active administrator may retry eligible failed deliveries and pending
+deliveries whose earlier attempt is unclaimed or whose 60-second recovery lease
+has expired:
 
 ```json
 {
@@ -187,9 +194,25 @@ An active administrator may retry failed notification deliveries:
 }
 ```
 
-With `order_id`, only failed deliveries for that order are selected. Without
-it, the handler selects failed deliveries eligible according to their retry
-metadata. Already delivered records are not sent again.
+With `order_id`, only eligible deliveries for that order are selected. Without
+it, the handler selects eligible deliveries according to their state and retry
+metadata. Already delivered records are not sent again. Before dispatching each
+delivery, the handler checks the recipient's current `Administrator.is_active`;
+inactive administrators are not retried.
+
+Candidate reads use ascending notification IDs and bounded pages. One retry
+invocation processes no more than 100 eligible deliveries, so it does not
+materialize the full notification table in memory.
+
+Each attempt is claimed with a conditional write using the notification ID,
+state, and prior attempt count. The claim stores `DELIVERY_OUTCOME_UNKNOWN` and
+a 60-second lease before calling Telegram. If the final database update fails
+after Telegram accepts the message, the record remains recoverable and can be
+retried after the lease. Delivery is at-least-once in this case, so a duplicate
+Telegram message is possible; the failure is logged with the order ID and a
+non-sensitive failure code, never the message body or customer details.
+Outcome updates are also conditional on the claimed attempt count; a late
+attempt cannot overwrite the result of a newer attempt.
 
 The successful result is:
 

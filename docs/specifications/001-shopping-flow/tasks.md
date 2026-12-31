@@ -278,11 +278,11 @@ order, and the administrator retry command can reprocess failures.
   NotificationDelivery.last_error, NotificationDelivery.sent_at,
   NotificationDelivery.updated_at, and NotificationDelivery.next_attempt_at from
   `data-model.md`
-- [ ] [T038](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/39) [US5] After T037, implement administrator-triggered notification retry in
+- [X] [T038](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/39) [US5] After T037, implement administrator-triggered notification retry in
   `tgcloud/handlers/message.js` and `tgcloud/lib/notifications.js`, selecting
   failed NotificationDelivery records and honoring retry metadata without
   exposing customer payloads in logs
-- [ ] [T039](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/40) [US5] Verify per-administrator partial success, retry behavior,
+- [X] [T039](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/40) [US5] Verify per-administrator partial success, retry behavior,
   localized output, privacy redaction, and functional notification delivery;
   defer statistical 95% measurement to the later load-validation stage
   using `docs/specifications/001-shopping-flow/quickstart.md`
@@ -295,18 +295,26 @@ demonstrable.
 **Purpose**: Validate the complete MVP against the specification and release
 controls.
 
-- [ ] [T040](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/41) [P] Update `docs/specifications/001-shopping-flow/quickstart.md`
+- [X] [T040](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/41) [P] Update `docs/specifications/001-shopping-flow/quickstart.md`
   with the final module names, runtime commands, expected errors, and any
   serverless-token prerequisites discovered during implementation
-- [ ] [T041](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/42) [P] Review every deployed import and database terminal operation in
+- [X] [T041](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/42) [P] Review every deployed import and database terminal operation in
   `tgcloud/` for SDK-only imports, `.js` relative imports, and `await` usage
-- [ ] [T042](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/43) Run the complete quickstart validation, `node --check` for every
+- [X] [T042](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/43) Run the complete quickstart validation, `node --check` for every
   deployed module, `git diff --check`, a security review follow-up, and a
   secret/log redaction review
-- [ ] [T043](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/44) Review schema changes and migration/recovery state, then document
+- [X] [T043](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/81) Wire order creation to the Telegram notification delivery adapter
+  so pending NotificationDelivery records are dispatched to active
+  administrators while preserving per-administrator partial success and
+  retryable failure state; add endpoint/service contract coverage
+- [ ] [T044](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/82) Apply the deferred JavaScript naming refactoring from
+  `docs/development/naming.md`; implementation is blocked until the user
+  explicitly requests this refactoring, and must preserve external
+  schema/API names unless separately approved
+- [ ] [T045](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/44) Review schema changes and migration/recovery state, then document
   the approved `tgcloud push` and separate `tgcloud migrate` sequence in
   `docs/specifications/001-shopping-flow/quickstart.md`
-- [ ] [T044](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/45) Run `/speckit-converge` after implementation and resolve every
+- [ ] [T046](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/45) Run `/speckit-converge` after implementation and resolve every
   remaining specification, contract, or validation gap before release
 
 ## Phase 9: Local Test Foundation
@@ -315,13 +323,37 @@ controls.
 Serverless token is available. These tasks do not replace runtime validation
 for SDK, database, Bot API, migration, or webhook behavior.
 
-- [ ] [T045](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/51) [P] Add the Node.js built-in test runner, test directory conventions,
+- [X] [T047](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/51) [P] Add the Node.js built-in test runner, test directory conventions,
   smoke test, and local/runtime validation boundary documentation
-- [ ] [T046](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/52) Add deterministic contract fixtures and assertions for the auth,
-  catalog, cart, and order input/output/error boundaries; depends on T045
-- [ ] [T047](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/53) Add local repository, Telegram API, logger, and notification doubles
+- [X] [T048](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/52) Add deterministic contract fixtures and assertions for the auth,
+  catalog, cart, and order input/output/error boundaries; depends on T047
+- [X] [T049](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/53) Add local repository, Telegram API, logger, and notification doubles
   and integration scenarios for the catalog-to-order vertical slice; depends
-  on T046
+  on T048
+
+## Phase 10: Contract and Flow Audit Remediation
+
+**Purpose**: Close all eight locally verifiable contract and data-flow findings
+from the shopping-flow audit. These tasks have deterministic local regression
+coverage; runtime SDK/database/Bot API behavior remains subject to T045.
+
+- [X] [T050](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/88) [A4] Reject `add` for hidden products even when a cart line already exists; preserve the existing line and add regression coverage in `test/unit/cart.test.mjs`
+- [X] [T051](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/87) [A8] Guard cart line multiplication, aggregate totals, and quantity increments with safe-integer checks; cover overflow boundaries in `test/unit/cart.test.mjs`; depends on T050
+- [X] [T052](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/86) [A1] Return an existing order for a validated customer/submission key before cart or product validation; preserve the stored response and avoid replay side effects; cover changed/empty cart replay in `test/unit/orders.test.mjs`
+- [X] [T053](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/89) [A3] Compare-and-set order status against the previously read state, reject stale transitions, and compensate history failure without overwriting newer status; cover concurrent status changes in `test/unit/orders.test.mjs`; depends on T052
+- [X] [T054](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/84) [A6] Include one minimal customer identifier (display name, username, or Telegram ID) in localized administrator order notifications; test required output in `test/contracts/notifications.contract.test.mjs`
+- [X] [T055](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/85) [A5] Log production notification delivery failures from the delivery service using redacted structured fields; verify Bot API failure logging and privacy in `test/contracts/notification-delivery.contract.test.mjs` and `test/integration/shopping-flow.integration.test.mjs`; depends on T054
+- [X] [T056](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/90) [A7] Recheck current administrator active state before retrying each notification and exclude inactive recipients; cover deactivation in `test/contracts/notification-delivery.contract.test.mjs`; depends on T055
+- [X] [T057](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/83) [A2] Claim notification attempts with compare-and-set and a 60-second lease, persist uncertain outcomes, and retry at-least-once after lease expiry with explicit duplicate-risk logging; cover persistence failure and retry in `test/contracts/notification-delivery.contract.test.mjs`; depends on T054-T056
+
+## Phase 11: Memory and Concurrent State Hardening
+
+**Purpose**: Bound notification retry memory and ensure competing notification
+or cart operations cannot overwrite or lose newer persisted state.
+
+- [X] [T058](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/91) Page eligible notification retry candidates in ascending ID order with a maximum batch of 100; verify bounded page size and scanning past inactive recipients in `test/contracts/notification-delivery.contract.test.mjs`
+- [X] [T059](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/92) Persist delivery outcomes only when notification state and claimed attempt count still match; a stale attempt returns skipped and cannot overwrite a newer result; test a send that crosses lease expiry in `test/contracts/notification-delivery.contract.test.mjs`
+- [X] [T060](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/93) Make cart creation, add, update, and remove atomic database operations; guard concurrent-add overflow and verify no lost increments in `test/unit/cart.test.mjs`; keep DB adapter behavior behind the repository boundary
 
 ## Dependencies and Execution Order
 
@@ -331,9 +363,16 @@ for SDK, database, Bot API, migration, or webhook behavior.
 - Foundational (Phase 2) depends on Setup and blocks every user story.
 - User stories depend on Foundational and follow the dependency graph below.
 - Polish depends on all MVP user stories and completed runtime validation.
-- Local Test Foundation T045 has no Serverless prerequisite and should be
-  completed before T046; T047 depends on T046. Runtime-only limitations remain
+- Local Test Foundation T047 has no Serverless prerequisite and should be
+  completed before T048; T049 depends on T048. Runtime-only limitations remain
   explicitly pending until a token is available.
+- Audit remediations T050-T057 have local regression tests and do not require a
+  Serverless token to validate business logic. T051 follows T050, T053 follows
+  T052, and T055-T057 follow the notification-rendering/production-logging/
+  active-recipient sequence. T045 remains the gate for live database and Bot
+  API evidence; no migration is claimed complete by local tests.
+- T058-T060 are independent of each other and use local repository doubles;
+  SDK SQL behavior and live concurrency remain part of the T045 runtime gate.
 
 ### User Story Dependency Graph
 
@@ -384,7 +423,7 @@ Task: T037 Implement Telegram delivery failure handling in the same module
 ### MVP First
 
 1. Complete Setup and Foundational phases.
-2. Complete T045-T047 so every subsequent module has local validation seams.
+2. Complete T047-T049 so every subsequent module has local validation seams.
 3. Implement US1 catalog and validate it independently.
 4. Implement US2 cart and validate it independently.
 5. Implement US3 order creation and validate idempotency and snapshots.

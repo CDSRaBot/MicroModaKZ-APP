@@ -1,6 +1,8 @@
 import { getVerifiedTelegramId } from '../lib/auth.js';
 import { createOrderService, OrderValidationError } from '../lib/orders.js';
 import { getMessage, selectLocale } from '../lib/localization.js';
+import { deliverNotification } from '../lib/notifications.js';
+import { createLogger } from '../lib/logging.js';
 
 export class OrderEndpointError extends Error {
   constructor(code, description, parameters = {}) {
@@ -30,10 +32,10 @@ export function createOrderEndpoint({ repository, options } = {}) {
   };
 }
 
-async function createRuntimeRepository() {
+async function createRuntimeRepository(api, logger) {
   const { default: db, and, eq } = await import('sdk/db');
   const { customers, carts, cart_items, products, orders, administrators, notification_deliveries } = await import('../schema.js');
-  return {
+  const repository = {
     findCustomerByTelegramId: async (id) => await db.select().from(customers).where(eq(customers.telegram_id, id)).get(),
     updateCustomer: async (id, values) => await db.update(customers).set(values).where(eq(customers.id, id)).run(),
     findCartByCustomerId: async (id) => await db.select().from(carts).where(eq(carts.customer_id, id)).get(),
@@ -51,8 +53,52 @@ async function createRuntimeRepository() {
         eq(notification_deliveries.order_id, orderId),
         eq(notification_deliveries.administrator_telegram_id, administratorTelegramId),
       )).get(),
-    insertNotification: async (row) => await db.insert(notification_deliveries).values(row).run(),
+    insertNotification: async (row) => {
+      const [notification] = await db.insert(notification_deliveries).values(row).returning().run();
+      return notification;
+    },
+    claimNotificationAttempt: async (id, claim) => {
+      const result = await db.update(notification_deliveries)
+        .set({
+          status: 'pending',
+          attempt_count: claim.attempt_count,
+          last_error: claim.last_error,
+          sent_at: null,
+          updated_at: claim.updated_at,
+          next_attempt_at: claim.next_attempt_at,
+        })
+        .where(and(
+          eq(notification_deliveries.id, id),
+          eq(notification_deliveries.status, claim.expected_status),
+          eq(notification_deliveries.attempt_count, claim.expected_attempt_count),
+        ))
+        .run();
+      return result.rowsAffected === 1;
+    },
+    updateNotification: async (id, changes, claim) => {
+      const result = await db.update(notification_deliveries)
+        .set(changes)
+        .where(and(
+          eq(notification_deliveries.id, id),
+          eq(notification_deliveries.status, claim.expected_status),
+          eq(notification_deliveries.attempt_count, claim.expected_attempt_count),
+        ))
+        .run();
+      return result.rowsAffected === 1;
+    },
   };
+  repository.deliverNotification = async ({ notification, order, customer, language, now }) =>
+    deliverNotification({
+      api,
+      repository,
+      notification,
+      order,
+      customer,
+      language,
+      now,
+      logger,
+    });
+  return repository;
 }
 
 export default async function ordersEndpoint(input, ctx) {
@@ -60,7 +106,11 @@ export default async function ordersEndpoint(input, ctx) {
   // remain a platform authentication failure, not an application EndpointError.
   getVerifiedTelegramId(ctx);
   try {
-    return await createOrderEndpoint({ repository: await createRuntimeRepository() })(input, ctx);
+    const { api } = await import('sdk');
+    const logger = createLogger();
+    return await createOrderEndpoint({
+      repository: await createRuntimeRepository(api, logger),
+    })(input, ctx);
   } catch (error) {
     const { EndpointError } = await import('sdk');
     if (error instanceof OrderEndpointError) {

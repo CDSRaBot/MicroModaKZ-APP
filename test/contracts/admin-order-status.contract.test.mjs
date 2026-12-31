@@ -29,13 +29,17 @@ function fixture() {
       async findOrderById(orderId) {
         return state.orders.find((order) => order.order_id === orderId) ?? null;
       },
-      async updateOrderStatus(orderId, status) {
+      async updateOrderStatus(orderId, status, updatedAt, expectedStatus) {
         state.writes += 1;
-        state.orders.find((order) => order.order_id === orderId).status = status;
+        const order = state.orders.find((candidate) => candidate.order_id === orderId);
+        if (order.status !== expectedStatus) return null;
+        order.status = status;
+        return order;
       },
       async insertOrderStatusHistory(row) {
         state.writes += 1;
         state.history.push(row);
+        return row;
       },
     },
   };
