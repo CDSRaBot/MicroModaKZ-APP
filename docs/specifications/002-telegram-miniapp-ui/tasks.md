@@ -9,7 +9,9 @@
 **Execution tracking**: Tasks are grouped by user story so the catalog/detail
 example can be implemented and reviewed as the first independently visible
 slice. Local fixture behavior must never be used as production authentication
-or as a production fallback.
+or as a production fallback. Every unchecked task is tracked in the
+`MicroModaKZ Development` GitHub Project; issue links and area assignments are
+listed below. Completed tasks remain checked as delivery history.
 
 ## Phase 1: Setup
 
@@ -25,10 +27,10 @@ or as a production fallback.
 **Purpose**: Establish the endpoint, host, localization, and safe-preview seams
 needed by all user stories.
 
-- [ ] T005 Define typed catalog, cart, order, and normalized endpoint-error contracts in `src/api/types.ts` from `contracts/ui.md` and `data-model.md`
-- [ ] T006 Implement the injected `ApiClient` interface and endpoint input mapping in `src/api/client.ts`; cover endpoint names, payload shapes, and safe error normalization in `test/ui/api-client.test.mjs`
+- [X] T005 Define typed catalog, cart, order, and normalized endpoint-error contracts in `src/api/types.ts` from `contracts/ui.md` and `data-model.md`
+- [X] T006 Implement the injected `ApiClient` interface and endpoint input mapping in `src/api/client.ts`; cover endpoint names, payload shapes, and safe error normalization in `test/ui/api-client.test.mjs`
 - [X] T007 Implement the Telegram Serverless host adapter and explicit unavailable-host state in `src/api/serverless.ts` and `src/host/telegram.ts`; do not send raw init data or fabricate browser identity
-- [ ] T008 Implement supported locale selection and customer-facing message dictionaries in `src/i18n/messages.ts`, falling back to Russian for unsupported or missing Telegram language
+- [X] T008 Implement supported locale selection and customer-facing message dictionaries in `src/i18n/messages.ts`, falling back to Russian for unsupported or missing Telegram language
 - [X] T009 Implement shared screen/navigation and request-state primitives in `src/state/navigation.ts` and `src/app.ts` without introducing a framework runtime
 
 ## Phase 3: User Story 1 - Browse Catalog and Product Details (Priority: P1)
@@ -73,7 +75,7 @@ and failed mutations are not shown as saved.
 
 - [X] T018 [US2] Implement cart read, add, update, and remove actions in `src/app.ts` through `ApiClient`, rendering only confirmed API-returned `CartView.items` and `CartView.total_kzt` from `data-model.md`
 - [X] T019 [US2] Implement cart rows, quantity controls, empty and unavailable-item states, and mutation progress/error styling in `src/styles.css`
-- [ ] T020 [US2] Wire the Telegram bottom action button on product detail to add exactly one unit, show progress, block duplicate taps, and offer localized “Continue browsing” / “Open cart” choices in `src/host/telegram.ts` and `src/app.ts`
+- [X] T020 [US2] Wire the Telegram bottom action button on product detail to add exactly one unit, show progress, block duplicate taps, and offer localized “Continue browsing” / “Open cart” choices in `src/host/telegram.ts` and `src/app.ts`
 
 **Checkpoint**: Cart actions use existing endpoints only; server-returned totals
 remain authoritative.
@@ -113,14 +115,14 @@ the safe open-in-Telegram state unless an explicit fixture client is injected.
 
 ### Tests
 
-- [ ] T027 [P] [US4] Add host and localization tests in `test/ui/host.test.mjs` for language fallback, theme updates, navigation events, unavailable host, and MainButton progress/cleanup behavior
+- [ ] T027 [P] [US4] Add host behavior tests in `test/ui/host.test.mjs` for language fallback, Telegram theme-change events, BackButton navigation, MainButton progress/cleanup, and safe host-unavailable behavior
 
 ### Implementation
 
-- [ ] T028 [US4] Implement Telegram readiness, theme binding, theme-change handling, and BackButton lifecycle in `src/host/telegram.ts` using Telegram theme variables
-- [ ] T029 [US4] Apply Telegram theme CSS variables, readable fallback styling, safe-area insets, and responsive viewport rules in `src/styles.css`
-- [ ] T030 [US4] Wire all catalog, cart, checkout, and error strings through `src/i18n/messages.ts` in Kazakh, Russian, and English; keep unknown error text safe
-- [ ] T031 [US4] Implement production host absence and explicit fixture-client handling in `src/app.ts` so no browser preview can submit through a fake identity
+- [ ] T028 [US4] Implement Telegram theme-change binding and cleanup in `src/host/telegram.ts` and `src/app.ts` so current theme parameters update while the app remains open, preserving the existing readiness and BackButton behavior
+- [X] T029 [US4] Apply Telegram theme CSS variables, readable fallback styling, safe-area insets, and responsive viewport rules in `src/styles.css`
+- [X] T030 [US4] Wire all catalog, cart, checkout, and error strings through `src/i18n/messages.ts` in Kazakh, Russian, and English; keep unknown error text safe
+- [X] T031 [US4] Implement production host absence and explicit fixture-client handling in `src/app.ts` so no browser preview can submit through a fake identity
 
 **Checkpoint**: Theme, localization, navigation, and preview boundaries pass
 host-fixture checks.
@@ -134,6 +136,82 @@ controlled deployment.
 - [X] T033 Verify image credits/licenses and ensure example images are replaceable product fixtures; document attribution in `docs/specifications/002-telegram-miniapp-ui/quickstart.md`
 - [X] T034 Verify `dist/` is selected by `tgcloud.jsonc`, `npm run deploy` builds before push, no credentials or personal data are persisted/logged, and document live Telegram checks still pending Serverless access in `docs/specifications/002-telegram-miniapp-ui/quickstart.md`
 
+## Phase 8: User Story 5 - Cart Inquiry and Bot-Mediated Conversation (Priority: P1)
+
+**Goal**: When inquiry mode is enabled, customers can submit a separately
+persisted cart inquiry, see its result in the private bot chat, and exchange
+messages with active administrators through the bot. Either party can close
+the single active inquiry for that customer.
+
+**Independent Test**: With injected database and Bot API adapters, verify
+server-authoritative mode and identity, immutable cart snapshot and
+idempotency, one-active-thread enforcement, authorized close/reopen, both
+relay directions, and explicit handling of partial or failed Telegram
+delivery. On a test bot, verify the actual inline Mini App launch and
+`answerWebAppQuery` behavior.
+
+### Tests
+
+- [ ] T035 [P] [US5] Add inquiry setting and administrator callback tests in `test/unit/inquiry-settings.test.mjs` for default-disabled mode, active-admin authorization, persistent changes, and refusal of inactive or unknown administrators
+- [ ] T036 [P] [US5] Add inquiry endpoint contract tests in `test/contracts/inquiries.contract.test.mjs` for verified caller identity, current-mode enforcement, server cart/price snapshot, stable `customer_id` plus `submission_id` replay, one active inquiry, and recovery after closure
+- [ ] T037 [P] [US5] Add relay and delivery tests in `test/unit/inquiry-relay.test.mjs` for owner/admin authorization, message routing, duplicate update handling, close actions, unsupported message types, and independent Telegram delivery failures
+- [ ] T038 [P] [US5] Add inquiry checkout UI tests in `test/ui/inquiries.test.mjs` for mode selection, omitted order fields, sharing disclosure, blocked second inquiry, saved-but-not-delivered state, and stable retry behavior
+
+### Implementation
+
+- [ ] T039 [US5] Add `store_settings`, `cart_inquiries`, `inquiry_threads`, and `inquiry_deliveries` tables, validation checks, unique indexes, and retry indexes in `tgcloud/schema.js`; define every field from `data-model.md` (`StoreSetting.key`, `.value`, `.updated_by_telegram_id`, `.updated_at`; `CartInquiry.inquiry_id`, `.customer_id`, `.submission_id`, `.items_snapshot`, `.total_kzt`, `.status`, `.created_at`, `.closed_at`, `.closed_by_telegram_id`; `ActiveInquiryThread.customer_id`, `.inquiry_id`, `.status`, `.updated_at`; `InquiryDelivery.inquiry_id`, `.delivery_key`, `.kind`, `.recipient_telegram_id`, `.source_chat_id`, `.source_message_id`, `.telegram_message_id`, `.status`, `.attempt_count`, `.last_error`, `.updated_at`)
+- [ ] T040 [US5] Implement inquiry repositories and domain operations in `tgcloud/lib/inquiries.js` for default-off setting, verified customer resolution, server-validated immutable cart snapshots, `(customer_id, submission_id)` idempotency, atomic single-thread claim/release, and customer/admin closure using `CartInquiry.customer_id`, `.submission_id`, `.items_snapshot`, `.total_kzt`, `.status`, `.closed_at`, `.closed_by_telegram_id`, and `ActiveInquiryThread.customer_id`, `.inquiry_id`, `.status` from `data-model.md`; explicitly handle uniqueness races without foreign keys
+- [ ] T041 [US5] Add checkout configuration and inquiry submission endpoints in `tgcloud/endpoints/checkoutConfig.js` and `tgcloud/endpoints/inquiries.js`; read customer ID and optional `query_id` only from verified `ctx.initData`, recheck current mode at submit, return the existing inquiry for a matching retry, and reject disabled mode, empty cart, unavailable products, or an active inquiry
+- [ ] T042 [US5] Implement separate inquiry-delivery recording and Bot API side effects in `tgcloud/lib/inquiries.js`; publish the customer-originated result with `api.answerWebAppQuery`, send administrator notices with inquiry ID and reply/close actions, record each `InquiryDelivery.delivery_key`, `.kind`, `.recipient_telegram_id`, `.status`, `.attempt_count`, `.last_error`, and never blindly retry an `unknown` one-shot result
+- [ ] T043 [US5] Add an inline `web_app` Mini App launch button to the private-chat `/start` flow in `tgcloud/handlers/message.js` using the configured deployed Mini App URL, and verify that the launch context supplies the required verified `query_id` on a test bot
+- [ ] T044 [US5] Extend `tgcloud/handlers/callback_query.js` with persistent inquiry-mode toggle, authorized close actions, and administrator retry for eligible failed notifications; authorize mode changes/admin close/retry against the active administrator record and customer close only when the verified sender owns the inquiry
+- [ ] T045 [US5] Extend `tgcloud/handlers/message.js` to route customer messages to active administrators and administrator replies-to-inquiry-notifications to the verified customer; map reply message IDs through `InquiryDelivery.telegram_message_id`, `.recipient_telegram_id`, and `.inquiry_id` from `data-model.md`, deduplicate source updates, and never log or persist message bodies
+- [ ] T046 [US5] Extend `ApiClient` contracts and endpoint mappings in `src/api/types.ts`, `src/api/client.ts`, and `src/api/fixtures.ts` for checkout mode and inquiry submit outcomes; test payloads and safe partial-delivery errors in `test/ui/api-client.test.mjs`
+- [ ] T047 [US5] Implement mode-aware checkout, privacy disclosure, inquiry progress/recovery, and active-thread blocking in `src/app.ts` and inquiry submission-key handling in `src/state/submission.ts`; do not present inquiry success until the endpoint confirms its persisted state and chat-publication outcome
+- [ ] T048 [US5] Add localized inquiry, conversation, authorization, delivery-failure, and close-state messages to `src/i18n/messages.ts` in Kazakh, Russian, and English
+- [ ] T049 [US5] Update local and test-bot inquiry scenarios in `docs/specifications/002-telegram-miniapp-ui/quickstart.md`, including schema migration, inline launch, `answerWebAppQuery`, both relay directions, close/reopen, failure recovery, and explicit live-runtime release gates
+
+## Phase 9: Final Validation and Runtime Gate
+
+**Purpose**: Verify schema compatibility and validate the bot-mediated inquiry
+flow without treating local tests as proof of live Telegram behavior.
+
+- [ ] T050 Extend `test/schema.test.mjs` to assert inquiry table fields, uniqueness/check constraints, and compatibility with existing shopping tables; review `npx tgcloud status` and apply `npx tgcloud migrate` only in the authorized test environment
+- [ ] T051 Run `npm test`, `npm run typecheck`, `npm run build`, and all inquiry scenarios from `docs/specifications/002-telegram-miniapp-ui/quickstart.md`; record live inline-launch, `query_id`, `answerWebAppQuery`, migration, and relay results, leaving production blocked if any runtime gate is unverified
+
+## GitHub Issue Mapping
+
+All unchecked tasks below have an open Issue in the
+[MicroModaKZ Development project](https://github.com/users/CDSRaBot/projects/2).
+The Project `Spec ID` is `002-telegram-miniapp-ui`; all issues start in `Todo`.
+Area values below are the intended Project field values. GitHub throttled the
+Area-field update for T051 after its Issue was created and added to the Project;
+that single field still needs to be set.
+
+| Task | Issue | Project area |
+|---|---|---|
+| T016 | [#95](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/95) | Mini App |
+| T017 | [#96](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/96) | Mini App |
+| T027 | [#97](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/97) | Mini App |
+| T028 | [#98](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/98) | Mini App |
+| T035 | [#99](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/99) | Admin |
+| T036 | [#100](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/100) | Integration |
+| T037 | [#101](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/101) | Bot |
+| T038 | [#102](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/102) | Mini App |
+| T039 | [#103](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/103) | Database |
+| T040 | [#104](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/104) | Database |
+| T041 | [#105](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/105) | Integration |
+| T042 | [#106](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/106) | Bot |
+| T043 | [#107](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/107) | Bot |
+| T044 | [#108](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/108) | Admin |
+| T045 | [#109](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/109) | Bot |
+| T046 | [#110](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/110) | Mini App |
+| T047 | [#112](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/112) | Mini App |
+| T048 | [#111](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/111) | Mini App |
+| T049 | [#113](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/113) | Documentation |
+| T050 | [#114](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/114) | Database |
+| T051 | [#115](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/115) | Integration (field update pending) |
+
 ## Dependencies and Execution Order
 
 ### Phase Dependencies
@@ -143,6 +221,10 @@ controlled deployment.
 - User stories depend on Foundational and are ordered by the approved customer
   journey: catalog/detail → cart → order submission; host/theme behavior can be
   validated in parallel after the host boundary exists.
+- US5 inquiry work depends on the existing customer, cart, and administrator
+  infrastructure. Schema and core inquiry persistence precede its endpoints
+  and Bot API handlers; client mode/submission work can proceed after endpoint
+  contracts are fixed.
 - Polish depends on the user-story implementation and local checks.
 - Live endpoint, platform authentication, and deployment checks remain pending
   until Serverless access is available.
@@ -154,8 +236,9 @@ Setup -> Foundational
              ├──> US1 Catalog/detail
              │         └──> US2 Cart
              │                  └──> US3 Order
-             └──> US4 Host/theme/localization
-US1, US2, US3, US4 -> Polish
+             ├──> US4 Host/theme/localization
+             └──> US5 Inquiry mode and bot relay
+US1, US2, US3, US4, US5 -> Polish
 ```
 
 ### Parallel Opportunities
@@ -169,6 +252,9 @@ US1, US2, US3, US4 -> Polish
   lifecycle are independent test units.
 - T027 can be developed after the foundational host adapter; localization
   dictionaries may be authored independently from checkout screens.
+- T035-T038 are independent test files. After T039-T041 establish schema and
+  service contracts, T043-T045 are separable handler integrations; T046-T048
+  can proceed in parallel once the endpoint response shape is fixed.
 
 ## Implementation Strategy
 
@@ -180,12 +266,15 @@ US1, US2, US3, US4 -> Polish
 3. Review the visual direction before proceeding to cart and checkout.
 4. Complete US2 cart, then US3 order submission.
 5. Complete US4 theme, navigation, localization, and preview behavior.
-6. Run local checks; leave live runtime validation explicitly pending until
-   Serverless access is available.
+6. Complete US5 inquiry persistence, admin setting, result publication, and
+   bot-mediated conversation; run its local tests before schema migration.
+7. Run local checks; keep live runtime deployment, migration, and Telegram
+   validation as explicit gates until test-bot/Serverless access is available.
 
 ## Format Validation
 
-- Tasks use unchecked checklist markers, sequential IDs, optional `[P]`,
-  `[USn]` labels only within story phases, precise actions, and explicit file
-  paths.
+- Tasks use checkbox markers with sequential IDs, optional `[P]`, `[USn]`
+  labels only within story phases, precise actions, and explicit file paths.
 - Story-specific tests are listed before their implementation tasks.
+- Every unchecked task is mapped to exactly one open GitHub Issue in the
+  project; completed tasks remain checked and are not recreated as Issues.
