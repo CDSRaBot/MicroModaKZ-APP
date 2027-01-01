@@ -19,16 +19,16 @@ import { createSubmissionManager } from './state/submission.ts';
 import { UiApiError } from './api/client.ts';
 import { changeCartQuantity } from './ui/cart-quantity.ts';
 import { observeLazyImages } from './ui/lazy-images.ts';
+import {
+  canSubmitCart,
+  isCartItemAvailable,
+  runCartMutation,
+} from './state/cart.ts';
 
 export function catalogDisplayState(request: RequestState, productCount: number): 'loading' | 'error' | 'empty' | 'populated' {
   if (request === 'loading') return 'loading';
   if (request === 'error') return 'error';
   return productCount === 0 ? 'empty' : 'populated';
-}
-
-export function canSubmitCart(cart: CartResponse, products: CatalogProduct[]): boolean {
-  return cart.items.length > 0
-    && cart.items.every((item) => products.some((product) => product.id === item.product_id && product.available));
 }
 
 interface AppOptions {
@@ -436,17 +436,10 @@ export function mountApp({ root, api, locale, host }: AppOptions): void {
 
   const mutateCart = async (mutation: () => Promise<CartResponse>): Promise<void> => {
     if (state.cartMutationPending) return;
-    state.cartMutationPending = true;
-    state.cartMutationError = null;
+    const mutationResult = runCartMutation(state, mutation, text.cartUpdateError);
     renderCart();
-    try {
-      state.cart = await mutation();
-    } catch {
-      state.cartMutationError = text.cartUpdateError;
-    } finally {
-      state.cartMutationPending = false;
-      if (state.view === 'cart') renderCart();
-    }
+    await mutationResult;
+    if (state.view === 'cart') renderCart();
   };
 
   const showContinueShopping = (shell: HTMLElement): void => {
@@ -817,7 +810,7 @@ export function mountApp({ root, api, locale, host }: AppOptions): void {
       const row = element('article', 'cart-line');
       const details = element('div', 'cart-line-details');
       details.append(element('span', 'cart-line-name', product?.name ?? item.product_id));
-      if (!product || !product.available) {
+      if (!isCartItemAvailable(item.product_id, state.products)) {
         details.append(element('span', 'cart-line-unavailable', text.unavailableCartItem));
       }
       details.append(

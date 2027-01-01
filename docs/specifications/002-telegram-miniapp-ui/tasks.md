@@ -68,7 +68,7 @@ and failed mutations are not shown as saved.
 
 ### Tests
 
-- [ ] T016 [P] [US2] Add cart state and action tests in `test/ui/cart.test.mjs` for empty, populated, unavailable, pending, successful, and failed mutations using `CartView.items` and `CartView.total_kzt` from `data-model.md`
+- [X] T016 [P] [US2] Add cart state and action tests in `test/ui/cart.test.mjs` for empty, populated, unavailable, pending, successful, and failed mutations using `CartView.items` and `CartView.total_kzt` from `data-model.md`
 - [ ] T017 [P] [US2] Add product-detail add-to-cart interaction tests in `test/ui/product-cart.test.mjs` verifying quantity one and explicit continue-browsing/open-cart choices after success
 
 ### Implementation
