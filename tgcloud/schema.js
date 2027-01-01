@@ -138,3 +138,91 @@ export const notification_deliveries = table('notification_deliveries', {
   orderAdministratorUnique: uniqueIndex('uidx_notification_order_administrator').on(t.order_id, t.administrator_telegram_id),
   retryIndex: index('idx_notification_retry').on(t.status, t.next_attempt_at),
 }));
+
+export const store_settings = table('store_settings', {
+  key: text('key').primaryKey(),
+  value: boolean('value').notNull().default(false),
+  updated_by_telegram_id: integer('updated_by_telegram_id').notNull(),
+  updated_at: now('updated_at'),
+}, (t) => ({
+  inquiryModeKeyCheck: check('store_settings_key_check', sql`${t.key} = 'inquiry_mode'`),
+}));
+
+export const cart_inquiries = table('cart_inquiries', {
+  inquiry_id: text('inquiry_id').primaryKey(),
+  customer_id: integer('customer_id').notNull(),
+  submission_id: text('submission_id').notNull(),
+  items_snapshot: json('items_snapshot').notNull(),
+  total_kzt: integer('total_kzt').notNull(),
+  status: text('status').notNull().default('open'),
+  created_at: now('created_at'),
+  closed_at: integer('closed_at', { mode: 'timestamp' }),
+  closed_by_telegram_id: integer('closed_by_telegram_id'),
+}, (t) => ({
+  inquiryIdCheck: check('cart_inquiries_id_check', sql`length(trim(${t.inquiry_id})) > 0`),
+  submissionIdCheck: check('cart_inquiries_submission_id_check', sql`length(trim(${t.submission_id})) > 0`),
+  itemsSnapshotCheck: check(
+    'cart_inquiries_items_snapshot_check',
+    sql`json_valid(${t.items_snapshot}) AND json_type(${t.items_snapshot}) = 'array'`,
+  ),
+  totalCheck: check('cart_inquiries_total_check', sql`${t.total_kzt} >= 0`),
+  statusCheck: check('cart_inquiries_status_check', sql`${t.status} IN ('open', 'closed')`),
+  closureCheck: check(
+    'cart_inquiries_closure_check',
+    sql`(${t.status} = 'open' AND ${t.closed_at} IS NULL AND ${t.closed_by_telegram_id} IS NULL) OR (${t.status} = 'closed' AND ${t.closed_at} IS NOT NULL AND ${t.closed_by_telegram_id} IS NOT NULL)`,
+  ),
+  customerSubmissionUnique: uniqueIndex('uidx_cart_inquiries_customer_submission').on(t.customer_id, t.submission_id),
+  customerStatusIndex: index('idx_cart_inquiries_customer_status').on(t.customer_id, t.status),
+  createdIndex: index('idx_cart_inquiries_created_at').on(t.created_at),
+}));
+
+export const inquiry_threads = table('inquiry_threads', {
+  customer_id: integer('customer_id').primaryKey(),
+  inquiry_id: text('inquiry_id'),
+  status: text('status').notNull().default('closed'),
+  updated_at: now('updated_at'),
+}, (t) => ({
+  statusCheck: check('inquiry_threads_status_check', sql`${t.status} IN ('open', 'closed')`),
+  pointerCheck: check(
+    'inquiry_threads_pointer_check',
+    sql`(${t.status} = 'open' AND ${t.inquiry_id} IS NOT NULL) OR (${t.status} = 'closed' AND ${t.inquiry_id} IS NULL)`,
+  ),
+  inquiryIndex: index('idx_inquiry_threads_inquiry_id').on(t.inquiry_id),
+  statusUpdatedIndex: index('idx_inquiry_threads_status_updated').on(t.status, t.updated_at),
+}));
+
+export const inquiry_deliveries = table('inquiry_deliveries', {
+  delivery_key: text('delivery_key').primaryKey(),
+  inquiry_id: text('inquiry_id').notNull(),
+  kind: text('kind').notNull(),
+  recipient_telegram_id: integer('recipient_telegram_id').notNull(),
+  source_chat_id: integer('source_chat_id'),
+  source_message_id: integer('source_message_id'),
+  telegram_message_id: integer('telegram_message_id'),
+  status: text('status').notNull().default('pending'),
+  attempt_count: integer('attempt_count').notNull().default(0),
+  last_error: text('last_error'),
+  updated_at: now('updated_at'),
+}, (t) => ({
+  deliveryKeyCheck: check('inquiry_deliveries_key_check', sql`length(trim(${t.delivery_key})) > 0`),
+  kindCheck: check(
+    'inquiry_deliveries_kind_check',
+    sql`${t.kind} IN ('web_app_result', 'admin_notification', 'customer_control', 'relayed_message')`,
+  ),
+  statusCheck: check(
+    'inquiry_deliveries_status_check',
+    sql`${t.status} IN ('pending', 'in_flight', 'delivered', 'failed', 'unknown')`,
+  ),
+  attemptCheck: check('inquiry_deliveries_attempt_check', sql`${t.attempt_count} >= 0`),
+  sourceReferenceCheck: check(
+    'inquiry_deliveries_source_reference_check',
+    sql`(${t.source_chat_id} IS NULL AND ${t.source_message_id} IS NULL) OR (${t.source_chat_id} IS NOT NULL AND ${t.source_message_id} IS NOT NULL)`,
+  ),
+  relayedMessageSourceCheck: check(
+    'inquiry_deliveries_relay_source_check',
+    sql`${t.kind} != 'relayed_message' OR (${t.source_chat_id} IS NOT NULL AND ${t.source_message_id} IS NOT NULL)`,
+  ),
+  inquiryIndex: index('idx_inquiry_deliveries_inquiry_id').on(t.inquiry_id),
+  retryIndex: index('idx_inquiry_deliveries_retry').on(t.status, t.updated_at),
+  replyIndex: index('idx_inquiry_deliveries_reply').on(t.telegram_message_id, t.recipient_telegram_id),
+}));
