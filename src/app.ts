@@ -24,6 +24,7 @@ import {
   isCartItemAvailable,
   runCartMutation,
 } from './state/cart.ts';
+import { addProductToCart, applyAddedCartChoice } from './state/product-cart.ts';
 
 export function catalogDisplayState(request: RequestState, productCount: number): 'loading' | 'error' | 'empty' | 'populated' {
   if (request === 'loading') return 'loading';
@@ -289,7 +290,11 @@ export function mountApp({ root, api, locale, host }: AppOptions): void {
       localButton.textContent = text.loading;
     }
     try {
-      state.cart = await api.addToCart(product.id, 1, locale);
+      state.cart = await addProductToCart(
+        product,
+        locale,
+        (productId, quantity, language) => api.addToCart(productId, quantity, language),
+      );
       render();
       showAddedChoice();
     } catch {
@@ -309,15 +314,14 @@ export function mountApp({ root, api, locale, host }: AppOptions): void {
     continueButton.type = 'button';
     continueButton.addEventListener('click', () => {
       dialog.close();
-      state.view = 'catalog';
-      state.selected = null;
+      applyAddedCartChoice(state, 'continue');
       render();
     });
     const openCart = element('button', 'button button-primary', text.openCart);
     openCart.type = 'button';
     openCart.addEventListener('click', () => {
       dialog.close();
-      state.view = 'cart';
+      applyAddedCartChoice(state, 'cart');
       void loadCart();
     });
     actions.append(continueButton, openCart);
