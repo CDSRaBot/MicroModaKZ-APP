@@ -115,11 +115,11 @@ the safe open-in-Telegram state unless an explicit fixture client is injected.
 
 ### Tests
 
-- [ ] T027 [P] [US4] Add host behavior tests in `test/ui/host.test.mjs` for language fallback, Telegram theme-change events, BackButton navigation, MainButton progress/cleanup, and safe host-unavailable behavior
+- [X] T027 [P] [US4] Add host behavior tests in `test/ui/host.test.mjs` for language fallback, Telegram theme-change events, BackButton navigation, MainButton progress/cleanup, and safe host-unavailable behavior
 
 ### Implementation
 
-- [ ] T028 [US4] Implement Telegram theme-change binding and cleanup in `src/host/telegram.ts` and `src/app.ts` so current theme parameters update while the app remains open, preserving the existing readiness and BackButton behavior
+- [X] T028 [US4] Implement Telegram theme-change binding and cleanup in `src/host/telegram.ts` and `src/app.ts` so current theme parameters update while the app remains open, preserving the existing readiness and BackButton behavior
 - [X] T029 [US4] Apply Telegram theme CSS variables, readable fallback styling, safe-area insets, and responsive viewport rules in `src/styles.css`
 - [X] T030 [US4] Wire all catalog, cart, checkout, and error strings through `src/i18n/messages.ts` in Kazakh, Russian, and English; keep unknown error text safe
 - [X] T031 [US4] Implement production host absence and explicit fixture-client handling in `src/app.ts` so no browser preview can submit through a fake identity

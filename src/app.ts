@@ -6,7 +6,7 @@ import type {
   OrderConfirmation,
 } from './api/types.ts';
 import { imageCredits } from './api/demo-images.ts';
-import type { TelegramWebApp } from './host/telegram.ts';
+import { bindTelegramTheme, type TelegramWebApp } from './host/telegram.ts';
 import { messages } from './i18n/messages.ts';
 import type { RequestState, View } from './state/navigation.ts';
 import {
@@ -39,8 +39,9 @@ interface AppOptions {
   host?: TelegramWebApp;
 }
 
-export function mountApp({ root, api, locale, host }: AppOptions): void {
+export function mountApp({ root, api, locale, host }: AppOptions): () => void {
   const text = messages[locale];
+  const stopThemeChanges = bindTelegramTheme(host, document.documentElement.style);
   let submission: ReturnType<typeof createSubmissionManager> | null = null;
   try {
     submission = createSubmissionManager(window.sessionStorage);
@@ -922,4 +923,9 @@ export function mountApp({ root, api, locale, host }: AppOptions): void {
   };
 
   void loadCatalog();
+  return () => {
+    clearHostControls();
+    stopObserving();
+    stopThemeChanges();
+  };
 }
