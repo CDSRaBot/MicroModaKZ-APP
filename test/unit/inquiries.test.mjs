@@ -240,3 +240,65 @@ test('customer and active administrator can close an inquiry and release its thr
   assert.equal(adminClosed.closed_by_telegram_id, 9001);
   assert.equal(repository.state.threads.get(7).status, 'closed');
 });
+
+test('a close retry releases the active thread after the inquiry update committed first', async () => {
+  const repository = createRepository();
+  const created = await submitInquiry(repository, telegramId, { submission_id: 'submission-1' }, options());
+  const releaseActiveThread = repository.releaseActiveThread;
+  let releaseAttempts = 0;
+  repository.releaseActiveThread = async (...args) => {
+    releaseAttempts += 1;
+    if (releaseAttempts === 1) throw new Error('thread store unavailable');
+    return releaseActiveThread(...args);
+  };
+
+  await assert.rejects(
+    closeInquiry(repository, telegramId, created.inquiry_id, 'customer', { now }),
+    /thread store unavailable/u,
+  );
+  assert.equal(repository.state.inquiries[0].status, 'closed');
+  assert.equal(repository.state.threads.get(7).status, 'open');
+
+  const retried = await closeInquiry(repository, telegramId, created.inquiry_id, 'customer', { now });
+  assert.equal(retried.status, 'closed');
+  assert.equal(repository.state.threads.get(7).status, 'closed');
+  assert.equal(repository.state.threads.get(7).inquiry_id, null);
+
+  const next = await submitInquiry(
+    repository,
+    telegramId,
+    { submission_id: 'submission-2' },
+    options('inquiry-2'),
+  );
+  assert.equal(next.inquiry_id, 'inquiry-2');
+  assert.equal(repository.state.inquiries.filter((inquiry) => inquiry.status === 'open').length, 1);
+});
+
+test('an active-inquiry lookup recovers a closed record with a stale thread pointer', async () => {
+  const repository = createRepository();
+  const created = await submitInquiry(repository, telegramId, { submission_id: 'submission-1' }, options());
+  const releaseActiveThread = repository.releaseActiveThread;
+  let releaseAttempts = 0;
+  repository.releaseActiveThread = async (...args) => {
+    releaseAttempts += 1;
+    if (releaseAttempts === 1) return false;
+    return releaseActiveThread(...args);
+  };
+
+  await assert.rejects(
+    closeInquiry(repository, telegramId, created.inquiry_id, 'customer', { now }),
+    { code: 'INQUIRY_CLOSE_CONFLICT' },
+  );
+  assert.equal(repository.state.inquiries[0].status, 'closed');
+  assert.equal(repository.state.threads.get(7).status, 'open');
+
+  const next = await submitInquiry(
+    repository,
+    telegramId,
+    { submission_id: 'submission-2' },
+    options('inquiry-2'),
+  );
+  assert.equal(next.inquiry_id, 'inquiry-2');
+  assert.equal(repository.state.threads.get(7).inquiry_id, 'inquiry-2');
+  assert.equal(repository.state.inquiries.filter((inquiry) => inquiry.status === 'open').length, 1);
+});
