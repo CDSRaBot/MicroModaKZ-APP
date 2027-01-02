@@ -10,9 +10,9 @@ const LOCALE_TAGS = Object.freeze({
 
 const SYSTEM_MESSAGES = Object.freeze({
   START_WELCOME: Object.freeze({
-    kk: 'Сәлем! Дүкен каталогын ашыңыз.',
-    ru: 'Здравствуйте! Откройте каталог магазина.',
-    en: 'Welcome! Open the store catalog.',
+    kk: '{catalogName} каталогына қош келдіңіз!',
+    ru: 'Добро пожаловать в каталог «{catalogName}»!',
+    en: 'Welcome to the “{catalogName}” catalog!',
   }),
   OPEN_MINI_APP: Object.freeze({
     kk: 'Дүкенді ашу',

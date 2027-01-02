@@ -1,6 +1,6 @@
 import { getMessage, selectLocale } from './localization.js';
 import { createLogger } from './logging.js';
-import { MINI_APP_URL } from './miniapp-config.js';
+import { CATALOG_NAME, MINI_APP_URL } from './miniapp-config.js';
 
 export function isStartCommand(text) {
   return typeof text === 'string' && /^\/start(?:@[A-Za-z0-9_]+)?(?:\s|$)/u.test(text.trim());
@@ -25,6 +25,7 @@ function validMiniAppUrl(value) {
 
 export async function handleMiniAppStart(message, {
   api,
+  catalogName = CATALOG_NAME,
   miniAppUrl = MINI_APP_URL,
   logger = createLogger(),
 } = {}) {
@@ -55,7 +56,7 @@ export async function handleMiniAppStart(message, {
 
   await api.sendMessage({
     chat_id: message.chat.id,
-    text: getMessage('START_WELCOME', language),
+    text: getMessage('START_WELCOME', language, { catalogName }),
     reply_markup: {
       inline_keyboard: [[{
         text: getMessage('OPEN_MINI_APP', language),

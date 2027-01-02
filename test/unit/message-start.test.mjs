@@ -23,7 +23,7 @@ test('private /start sends a localized inline Web App launch button', async () =
 
   assert.deepEqual(result, { ok: true, command: 'start' });
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].text, 'Welcome! Open the store catalog.');
+  assert.equal(sent[0].text, 'Welcome to the “MicroModa KZ” catalog!');
   assert.deepEqual(sent[0].reply_markup, {
     inline_keyboard: [[{
       text: 'Open shop',
@@ -34,8 +34,8 @@ test('private /start sends a localized inline Web App launch button', async () =
 
 test('private /start localizes the launch button for the supported languages', async () => {
   for (const [language, expectedText, expectedButton] of [
-    ['kk', 'Сәлем! Дүкен каталогын ашыңыз.', 'Дүкенді ашу'],
-    ['ru', 'Здравствуйте! Откройте каталог магазина.', 'Открыть магазин'],
+    ['kk', 'MicroModa KZ каталогына қош келдіңіз!', 'Дүкенді ашу'],
+    ['ru', 'Добро пожаловать в каталог «MicroModa KZ»!', 'Открыть магазин'],
   ]) {
     const sent = [];
     await handleMiniAppStart({

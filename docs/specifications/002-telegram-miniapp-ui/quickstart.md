@@ -87,15 +87,20 @@ When test-bot and Serverless access are available:
 
 1. Build the static frontend and verify `tgcloud.jsonc` points at `dist`.
 2. Deploy using the project deploy script, which must build before `tgcloud push`.
-   Copy the printed `https://app<app_id>.tgcloud.ai/` address into
-   `MINI_APP_URL` in `tgcloud/lib/miniapp-config.js`, then deploy again. Until
-   this public URL is configured, `/start` reports that the shop is unavailable
-   and does not send an invalid launch button.
+   Set `CATALOG_NAME` in `tgcloud/lib/miniapp-config.js` to the store/catalog
+   name shown to customers. Copy the printed `https://app<app_id>.tgcloud.ai/`
+   address into `MINI_APP_URL` in the same file, then deploy again. Until this
+   public URL is configured, `/start` reports that the shop is unavailable and
+   does not send an invalid launch button.
 3. Use an active administrator to verify the persistent inquiry-mode toggle;
    confirm an unauthorized Telegram user cannot change it.
 4. Open `/start` in a private bot chat and launch the Mini App with the inline
    `web_app` button. Verify the endpoint receives verified user context and a
    usable `query_id` without the frontend supplying either value.
+   A channel post can instead use a regular URL button to a BotFather-configured
+   Mini App direct link such as `https://t.me/<bot_username>/<short_name>`.
+   That launch is not the private-chat `web_app` flow and does not provide the
+   originating-chat `query_id` required by `answerWebAppQuery`.
 5. Submit an inquiry and verify `answerWebAppQuery` publishes the result in
    that originating chat, and active admins receive a notice with reply/close
    controls. Verify the app may close and the bot chat provides the success and
