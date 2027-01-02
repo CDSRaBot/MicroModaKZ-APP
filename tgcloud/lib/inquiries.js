@@ -5,6 +5,47 @@ import {
 } from './validation.js';
 
 const SETTING_KEY = 'inquiry_mode';
+const DELIVERY_LABELS = Object.freeze({
+  kk: Object.freeze({
+    customerTitle: 'Себет бойынша өтініш',
+    adminTitle: 'Жаңа өтініш',
+    inquiryId: 'Өтініш ID',
+    telegramId: 'Telegram ID',
+    items: 'Тауарлар',
+    total: 'Барлығы',
+    quantity: 'саны',
+    reply: 'Жауап беру',
+    replyHint: 'Жауап беру үшін осы хабарламаға Reply арқылы жауап беріңіз.',
+    close: 'Өтінішті жабу',
+    savedNotDelivered: 'Өтініш сақталды, бірақ оны чатта жариялау расталмады.',
+  }),
+  ru: Object.freeze({
+    customerTitle: 'Запрос по корзине',
+    adminTitle: 'Новый запрос',
+    inquiryId: 'ID запроса',
+    telegramId: 'Telegram ID',
+    items: 'Товары',
+    total: 'Итого',
+    quantity: 'шт.',
+    reply: 'Ответить',
+    replyHint: 'Чтобы ответить покупателю, используйте Reply на это сообщение.',
+    close: 'Закрыть запрос',
+    savedNotDelivered: 'Запрос сохранён, но его публикация в чате не подтверждена.',
+  }),
+  en: Object.freeze({
+    customerTitle: 'Cart inquiry',
+    adminTitle: 'New inquiry',
+    inquiryId: 'Inquiry ID',
+    telegramId: 'Telegram ID',
+    items: 'Items',
+    total: 'Total',
+    quantity: 'qty',
+    reply: 'Reply',
+    replyHint: 'Reply to this message to respond to the customer.',
+    close: 'Close inquiry',
+    savedNotDelivered: 'The inquiry was saved, but its chat publication was not confirmed.',
+  }),
+});
 
 export class InquiryError extends Error {
   constructor(code, field) {
@@ -317,6 +358,329 @@ export async function closeInquiry(repository, actorTelegramId, inquiryId, actor
   };
 }
 
+function deliveryLabels(language) {
+  const locale = ['kk', 'ru', 'en'].includes(language) ? language : 'ru';
+  return DELIVERY_LABELS[locale];
+}
+
+function messageText(value, field) {
+  if (typeof value !== 'string' || !value.trim()) throw new InquiryError('INVALID_INQUIRY_DATA', field);
+  return value.replace(/[\r\n]+/gu, ' ').trim();
+}
+
+function formatInquiryMoney(value, language) {
+  if (!Number.isSafeInteger(value) || value < 0) throw new InquiryError('INVALID_INQUIRY_DATA', 'total_kzt');
+  const locale = language === 'kk' ? 'kk-KZ' : language === 'en' ? 'en-US' : 'ru-KZ';
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+}
+
+function inquiryLines(inquiry, language) {
+  if (!Array.isArray(inquiry?.items_snapshot) || inquiry.items_snapshot.length === 0) {
+    throw new InquiryError('INVALID_INQUIRY_DATA', 'items_snapshot');
+  }
+  const labels = deliveryLabels(language);
+  const itemLines = inquiry.items_snapshot.map((item, index) => {
+    if (!item || typeof item !== 'object'
+      || !Number.isSafeInteger(item.quantity) || item.quantity <= 0
+      || !Number.isSafeInteger(item.unit_price_kzt) || item.unit_price_kzt < 0
+      || !Number.isSafeInteger(item.line_total_kzt) || item.line_total_kzt < 0) {
+      throw new InquiryError('INVALID_INQUIRY_DATA', `items_snapshot[${index}]`);
+    }
+    const name = messageText(item.name, `items_snapshot[${index}].name`);
+    const productId = messageText(item.product_id, `items_snapshot[${index}].product_id`);
+    return `- ${name} (${productId}) — ${item.quantity} ${labels.quantity} × `
+      + `${formatInquiryMoney(item.unit_price_kzt, language)} KZT = `
+      + `${formatInquiryMoney(item.line_total_kzt, language)} KZT`;
+  });
+  return [
+    `${labels.inquiryId}: ${messageText(inquiry.inquiry_id, 'inquiry_id')}`,
+    `${labels.items}:`,
+    ...itemLines,
+    `${labels.total}: ${formatInquiryMoney(inquiry.total_kzt, language)} KZT`,
+  ];
+}
+
+function callbackData(action, inquiryId) {
+  const value = `inquiry.${action}:${inquiryId}`;
+  if (value.length > 64) throw new InquiryError('INVALID_INQUIRY_ID', 'inquiry_id');
+  return value;
+}
+
+export function renderCustomerInquiryMessage(inquiry, language) {
+  const labels = deliveryLabels(language);
+  return [labels.customerTitle, ...inquiryLines(inquiry, language)].join('\n');
+}
+
+export function renderAdminInquiryNotification(inquiry, customer, language) {
+  const labels = deliveryLabels(language);
+  if (!Number.isSafeInteger(customer?.telegram_id) || customer.telegram_id <= 0) {
+    throw new InquiryError('INVALID_INQUIRY_DATA', 'customer.telegram_id');
+  }
+  const identity = typeof customer.username === 'string' && customer.username.trim()
+    ? `@${customer.username.trim().replace(/^@/u, '')}`
+    : typeof customer.display_name === 'string' && customer.display_name.trim()
+      ? messageText(customer.display_name, 'customer.display_name')
+      : String(customer.telegram_id);
+  return [
+    labels.adminTitle,
+    ...inquiryLines(inquiry, language),
+    `${labels.telegramId}: ${customer.telegram_id}`,
+    identity,
+    labels.replyHint,
+  ].join('\n');
+}
+
+function inquiryKeyboard(action, inquiry, language) {
+  const labels = deliveryLabels(language);
+  const inquiryId = messageText(inquiry.inquiry_id, 'inquiry_id');
+  if (action === 'customer') {
+    return {
+      inline_keyboard: [[{
+        text: labels.close,
+        callback_data: callbackData('customer_close', inquiryId),
+      }]],
+    };
+  }
+  return {
+    inline_keyboard: [[
+      { text: labels.reply, callback_data: callbackData('admin_reply', inquiryId) },
+      { text: labels.close, callback_data: callbackData('admin_close', inquiryId) },
+    ]],
+  };
+}
+
+function requiredDeliveryMethod(repository, name) {
+  return repositoryMethod(repository, name);
+}
+
+async function findOrCreateDelivery(repository, row) {
+  const findDelivery = requiredDeliveryMethod(repository, 'findInquiryDeliveryByKey');
+  const existing = await findDelivery(row.delivery_key);
+  if (existing) return existing;
+  const inserted = await requiredDeliveryMethod(repository, 'insertInquiryDelivery')(row);
+  if (inserted) return inserted;
+  const concurrent = await findDelivery(row.delivery_key);
+  if (concurrent) return concurrent;
+  throw new InquiryError('INQUIRY_DELIVERY_PERSISTENCE_FAILED');
+}
+
+async function claimDelivery(repository, delivery, now) {
+  if (delivery.status !== 'pending') return { delivery, claimed: false };
+  if (!Number.isSafeInteger(delivery.attempt_count) || delivery.attempt_count < 0
+    || !Number.isSafeInteger(delivery.attempt_count + 1)) {
+    throw new InquiryError('INQUIRY_DELIVERY_PERSISTENCE_FAILED');
+  }
+  const claimed = await requiredDeliveryMethod(repository, 'claimInquiryDelivery')(
+    delivery.delivery_key,
+    delivery.status,
+    delivery.attempt_count,
+    now,
+  );
+  if (!claimed) {
+    const current = await requiredDeliveryMethod(repository, 'findInquiryDeliveryByKey')(delivery.delivery_key);
+    if (!current) throw new InquiryError('INQUIRY_DELIVERY_PERSISTENCE_FAILED');
+    return { delivery: current, claimed: false };
+  }
+  return {
+    delivery: {
+      ...delivery,
+      status: 'in_flight',
+      attempt_count: delivery.attempt_count + 1,
+      updated_at: now,
+    },
+    claimed: true,
+  };
+}
+
+function deliveryFailure(error) {
+  const code = error?.code;
+  if (code === 429) return { status: 'failed', last_error: 'BOT_API_RATE_LIMIT' };
+  if (code === 403) return { status: 'failed', last_error: 'BOT_API_FORBIDDEN' };
+  if (code === 400 || code === 401) return { status: 'failed', last_error: 'BOT_API_REJECTED' };
+  if (Number.isSafeInteger(code) && code >= 500) {
+    return { status: 'unknown', last_error: 'BOT_API_SERVER_OUTCOME_UNKNOWN' };
+  }
+  if (Number.isSafeInteger(code) && code >= 400) {
+    return { status: 'failed', last_error: 'BOT_API_REJECTED' };
+  }
+  return { status: 'unknown', last_error: 'BOT_API_OUTCOME_UNKNOWN' };
+}
+
+async function finishDelivery(repository, delivery, changes, now) {
+  const updated = await requiredDeliveryMethod(repository, 'updateInquiryDelivery')(
+    delivery.delivery_key,
+    delivery.attempt_count,
+    { ...changes, updated_at: now },
+  );
+  if (!updated) throw new InquiryError('INQUIRY_DELIVERY_PERSISTENCE_CONFLICT');
+}
+
+async function attemptDelivery({ api, repository, row, send, needsMessageId = false, now }) {
+  const delivery = await findOrCreateDelivery(repository, row);
+  const attempt = await claimDelivery(repository, delivery, now);
+  if (!attempt.claimed) return { status: attempt.delivery.status, attempted: false };
+
+  let changes;
+  try {
+    const result = await send();
+    if (needsMessageId && !Number.isSafeInteger(result?.message_id)) {
+      throw new Error('Bot API response did not contain a message ID.');
+    }
+    changes = {
+      status: 'delivered',
+      last_error: null,
+      ...(needsMessageId ? { telegram_message_id: result.message_id } : {}),
+    };
+  } catch (error) {
+    changes = deliveryFailure(error);
+  }
+
+  await finishDelivery(repository, attempt.delivery, changes, now);
+  return { status: changes.status, attempted: true };
+}
+
+async function recordMissingQueryId(repository, row, now) {
+  const existing = await requiredDeliveryMethod(repository, 'findInquiryDeliveryByKey')(row.delivery_key);
+  if (existing) return existing;
+  const delivery = await requiredDeliveryMethod(repository, 'insertInquiryDelivery')({
+    ...row,
+    status: 'failed',
+    attempt_count: 0,
+    last_error: 'WEB_APP_QUERY_ID_MISSING',
+    updated_at: now,
+  });
+  if (delivery) return delivery;
+  const concurrent = await requiredDeliveryMethod(repository, 'findInquiryDeliveryByKey')(row.delivery_key);
+  if (concurrent) return concurrent;
+  throw new InquiryError('INQUIRY_DELIVERY_PERSISTENCE_FAILED');
+}
+
+function deliveryRow(inquiry, kind, recipientId, now) {
+  return {
+    delivery_key: `${kind}:${inquiry.inquiry_id}:${recipientId}`,
+    inquiry_id: inquiry.inquiry_id,
+    kind,
+    recipient_telegram_id: recipientId,
+    source_chat_id: null,
+    source_message_id: null,
+    telegram_message_id: null,
+    status: 'pending',
+    attempt_count: 0,
+    last_error: null,
+    updated_at: now,
+  };
+}
+
+export async function deliverInquiry({
+  api,
+  repository,
+  inquiryId,
+  telegramId,
+  queryId,
+  language,
+  now = new Date(),
+} = {}) {
+  if (!(now instanceof Date) || Number.isNaN(now.getTime())) {
+    throw new TypeError('Inquiry delivery now must be a valid Date.');
+  }
+  if (!api || typeof api.answerWebAppQuery !== 'function' || typeof api.sendMessage !== 'function') {
+    throw new TypeError('Inquiry delivery API must implement answerWebAppQuery() and sendMessage().');
+  }
+  const inquiry = await requiredDeliveryMethod(repository, 'findInquiryById')(inquiryId);
+  if (!inquiry) throw new InquiryError('INQUIRY_NOT_FOUND', 'inquiry_id');
+  const customer = await requiredDeliveryMethod(repository, 'findCustomerByTelegramId')(telegramId);
+  if (!customer || customer.id !== inquiry.customer_id || customer.telegram_id !== telegramId) {
+    throw new InquiryError('CUSTOMER_NOT_FOUND');
+  }
+  if (inquiry.status !== 'open') {
+    return {
+      publication_state: 'not_attempted',
+      customer_control_state: 'not_attempted',
+      administrator_notifications: { attempted: 0, delivered: 0, failed: 0, unknown: 0, skipped: 0 },
+    };
+  }
+  const labels = deliveryLabels(language);
+  const customerMessage = renderCustomerInquiryMessage(inquiry, language);
+  const customerKeyboard = inquiryKeyboard('customer', inquiry, language);
+  const adminMessage = renderAdminInquiryNotification(inquiry, customer, language);
+  const adminKeyboard = inquiryKeyboard('admin', inquiry, language);
+  const resultKeyRow = deliveryRow(inquiry, 'web_app_result', customer.telegram_id, now);
+  let webAppDelivery;
+  if (typeof queryId !== 'string' || !queryId.trim()) {
+    webAppDelivery = await recordMissingQueryId(repository, resultKeyRow, now);
+  } else {
+    webAppDelivery = await attemptDelivery({
+      api,
+      repository,
+      row: resultKeyRow,
+      send: () => api.answerWebAppQuery({
+        web_app_query_id: queryId,
+        result: {
+          type: 'article',
+          id: inquiry.inquiry_id,
+          title: labels.customerTitle,
+          input_message_content: {
+            message_text: customerMessage,
+          },
+          reply_markup: customerKeyboard,
+        },
+      }),
+      now,
+    });
+  }
+
+  let customerControl = { status: 'not_needed', attempted: false };
+  if (webAppDelivery.status !== 'delivered') {
+    const controlRow = deliveryRow(inquiry, 'customer_control', customer.telegram_id, now);
+    customerControl = await attemptDelivery({
+      api,
+      repository,
+      row: controlRow,
+      send: () => api.sendMessage({
+        chat_id: customer.telegram_id,
+        text: `${labels.savedNotDelivered}\n${labels.inquiryId}: ${inquiry.inquiry_id}`,
+        reply_markup: customerKeyboard,
+      }),
+      needsMessageId: true,
+      now,
+    });
+  }
+
+  const administrators = await requiredDeliveryMethod(repository, 'findActiveAdministrators')();
+  if (!Array.isArray(administrators)) throw new TypeError('Inquiry repository must return administrators as an array.');
+  const counts = { attempted: 0, delivered: 0, failed: 0, unknown: 0, skipped: 0 };
+  for (const administrator of administrators) {
+    if (administrator.is_active !== true) continue;
+    if (!Number.isSafeInteger(administrator.telegram_id) || administrator.telegram_id <= 0) {
+      throw new InquiryError('INVALID_ADMINISTRATOR_DATA');
+    }
+    const noticeRow = deliveryRow(inquiry, 'admin_notification', administrator.telegram_id, now);
+    const notification = await attemptDelivery({
+      api,
+      repository,
+      row: noticeRow,
+      send: () => api.sendMessage({
+        chat_id: administrator.telegram_id,
+        text: adminMessage,
+        reply_markup: adminKeyboard,
+      }),
+      needsMessageId: true,
+      now,
+    });
+    if (notification.attempted) counts.attempted += 1;
+    else counts.skipped += 1;
+    if (notification.status === 'delivered') counts.delivered += 1;
+    else if (notification.status === 'failed') counts.failed += 1;
+    else if (notification.status === 'unknown') counts.unknown += 1;
+  }
+
+  return {
+    publication_state: webAppDelivery.status,
+    customer_control_state: customerControl.status,
+    administrator_notifications: counts,
+  };
+}
+
 export function createInquiryService(repository, options = {}) {
   return {
     getMode: () => getInquiryMode(repository),
@@ -338,6 +702,7 @@ export async function createInquiryRepository() {
     cart_items,
     carts,
     customers,
+    inquiry_deliveries,
     inquiry_threads,
     products,
     store_settings,
@@ -379,6 +744,8 @@ export async function createInquiryRepository() {
       .where(eq(cart_inquiries.inquiry_id, id)).get(),
     findInquiryThreadByCustomerId: async (id) => await db.select().from(inquiry_threads)
       .where(eq(inquiry_threads.customer_id, id)).get(),
+    findActiveAdministrators: async () => await db.select().from(administrators)
+      .where(eq(administrators.is_active, true)).all(),
     insertInquiry: async (row) => {
       const [inquiry] = await db.insert(cart_inquiries).values(row).returning().run();
       return inquiry;
@@ -425,6 +792,42 @@ export async function createInquiryRepository() {
         .returning()
         .run();
       return inquiry;
+    },
+    findInquiryDeliveryByKey: async (key) => await db.select().from(inquiry_deliveries)
+      .where(eq(inquiry_deliveries.delivery_key, key)).get(),
+    insertInquiryDelivery: async (row) => {
+      const [delivery] = await db.insert(inquiry_deliveries).values(row)
+        .onConflictDoNothing({ target: inquiry_deliveries.delivery_key })
+        .returning()
+        .run();
+      return delivery ?? null;
+    },
+    claimInquiryDelivery: async (key, expectedStatus, expectedAttemptCount, now) => {
+      const result = await db.update(inquiry_deliveries)
+        .set({
+          status: 'in_flight',
+          attempt_count: expectedAttemptCount + 1,
+          last_error: 'DELIVERY_OUTCOME_UNKNOWN',
+          updated_at: now,
+        })
+        .where(and(
+          eq(inquiry_deliveries.delivery_key, key),
+          eq(inquiry_deliveries.status, expectedStatus),
+          eq(inquiry_deliveries.attempt_count, expectedAttemptCount),
+        ))
+        .run();
+      return result.rowsAffected === 1;
+    },
+    updateInquiryDelivery: async (key, expectedAttemptCount, changes) => {
+      const result = await db.update(inquiry_deliveries)
+        .set(changes)
+        .where(and(
+          eq(inquiry_deliveries.delivery_key, key),
+          eq(inquiry_deliveries.status, 'in_flight'),
+          eq(inquiry_deliveries.attempt_count, expectedAttemptCount),
+        ))
+        .run();
+      return result.rowsAffected === 1;
     },
   };
 }

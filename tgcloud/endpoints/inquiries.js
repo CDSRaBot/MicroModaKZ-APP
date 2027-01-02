@@ -2,6 +2,7 @@ import { getVerifiedTelegramId } from '../lib/auth.js';
 import {
   createInquiryRepository,
   createInquiryService,
+  deliverInquiry,
   InquiryError,
 } from '../lib/inquiries.js';
 import { getMessage, selectLocale } from '../lib/localization.js';
@@ -41,8 +42,14 @@ export function createInquiryEndpoint({ repository, options, onPersisted } = {})
       const queryId = typeof contextQueryId === 'string' && contextQueryId.length > 0
         ? contextQueryId
         : null;
-      if (!result.replayed && onPersisted) {
-        await onPersisted(result, { telegramId, queryId, language });
+      if (onPersisted) {
+        const publication = await onPersisted(result, {
+          telegramId,
+          queryId,
+          language,
+          replayed: result.replayed,
+        });
+        if (publication !== undefined) return { ...result, publication };
       }
       return result;
     } catch (error) {
@@ -64,7 +71,18 @@ export default async function inquiriesEndpoint(input, ctx) {
   getVerifiedTelegramId(ctx);
   try {
     const repository = await createInquiryRepository();
-    return await createInquiryEndpoint({ repository })(input, ctx);
+    const { api } = await import('sdk');
+    return await createInquiryEndpoint({
+      repository,
+      onPersisted: (inquiry, verified) => deliverInquiry({
+        api,
+        repository,
+        inquiryId: inquiry.inquiry_id,
+        telegramId: verified.telegramId,
+        queryId: verified.queryId,
+        language: verified.language,
+      }),
+    })(input, ctx);
   } catch (error) {
     throw await toRuntimeError(error);
   }

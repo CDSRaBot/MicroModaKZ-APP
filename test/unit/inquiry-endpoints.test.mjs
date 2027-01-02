@@ -103,18 +103,23 @@ test('inquiry endpoint rejects client identity and maps domain errors to safe en
   });
 });
 
-test('inquiry replay does not repeat one-shot post-persistence work', async () => {
+test('inquiry replay exposes the saved inquiry to idempotent delivery work', async () => {
   const repositoryState = repository();
-  let postPersistCalls = 0;
+  const replayStates = [];
   const endpoint = createInquiryEndpoint({
     repository: repositoryState,
     options: { idFactory: () => 'inquiry-1' },
-    onPersisted: async () => { postPersistCalls += 1; },
+    onPersisted: async (_inquiry, verified) => {
+      replayStates.push(verified.replayed);
+      return { replayed: verified.replayed };
+    },
   });
 
-  await endpoint({ submission_id: 'submission-1' }, context);
+  const first = await endpoint({ submission_id: 'submission-1' }, context);
   const replay = await endpoint({ submission_id: 'submission-1' }, context);
 
+  assert.deepEqual(first.publication, { replayed: false });
   assert.equal(replay.replayed, true);
-  assert.equal(postPersistCalls, 1);
+  assert.deepEqual(replay.publication, { replayed: true });
+  assert.deepEqual(replayStates, [false, true]);
 });
