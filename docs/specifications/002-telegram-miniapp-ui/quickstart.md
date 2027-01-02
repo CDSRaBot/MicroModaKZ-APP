@@ -87,6 +87,10 @@ When test-bot and Serverless access are available:
 
 1. Build the static frontend and verify `tgcloud.jsonc` points at `dist`.
 2. Deploy using the project deploy script, which must build before `tgcloud push`.
+   Copy the printed `https://app<app_id>.tgcloud.ai/` address into
+   `MINI_APP_URL` in `tgcloud/lib/miniapp-config.js`, then deploy again. Until
+   this public URL is configured, `/start` reports that the shop is unavailable
+   and does not send an invalid launch button.
 3. Use an active administrator to verify the persistent inquiry-mode toggle;
    confirm an unauthorized Telegram user cannot change it.
 4. Open `/start` in a private bot chat and launch the Mini App with the inline

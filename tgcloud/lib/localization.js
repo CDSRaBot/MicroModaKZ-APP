@@ -9,6 +9,26 @@ const LOCALE_TAGS = Object.freeze({
 });
 
 const SYSTEM_MESSAGES = Object.freeze({
+  START_WELCOME: Object.freeze({
+    kk: 'Сәлем! Дүкен каталогын ашыңыз.',
+    ru: 'Здравствуйте! Откройте каталог магазина.',
+    en: 'Welcome! Open the store catalog.',
+  }),
+  OPEN_MINI_APP: Object.freeze({
+    kk: 'Дүкенді ашу',
+    ru: 'Открыть магазин',
+    en: 'Open shop',
+  }),
+  MINI_APP_NOT_CONFIGURED: Object.freeze({
+    kk: 'Дүкен уақытша қолжетімсіз. Кейінірек қайталап көріңіз.',
+    ru: 'Магазин пока недоступен. Попробуйте позже.',
+    en: 'The shop is not available yet. Please try again later.',
+  }),
+  MINI_APP_PRIVATE_CHAT_REQUIRED: Object.freeze({
+    kk: 'Дүкенді ашу үшін боттың жеке чатын ашыңыз.',
+    ru: 'Чтобы открыть магазин, перейдите в личный чат с ботом.',
+    en: 'Open the bot in a private chat to access the store.',
+  }),
   ADMIN_NOT_AUTHORIZED: Object.freeze({
     kk: 'Әкімші ретінде әрекет етуге рұқсат жоқ.',
     ru: 'У вас нет прав администратора.',
