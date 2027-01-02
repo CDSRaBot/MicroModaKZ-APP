@@ -46,4 +46,31 @@ test('schema declares inquiry settings, snapshots, active-thread guards, and del
   assert.match(schema, /inquiry_deliveries_kind_check/);
   assert.match(schema, /inquiry_deliveries_status_check/);
   assert.match(schema, /idx_inquiry_deliveries_retry/);
+  assert.match(schema, /idx_inquiry_deliveries_reply/);
+
+  const expectedColumns = {
+    store_settings: ['key', 'value', 'updated_by_telegram_id', 'updated_at'],
+    cart_inquiries: [
+      'inquiry_id', 'customer_id', 'submission_id', 'items_snapshot', 'total_kzt',
+      'status', 'created_at', 'closed_at', 'closed_by_telegram_id',
+    ],
+    inquiry_threads: ['customer_id', 'inquiry_id', 'status', 'updated_at'],
+    inquiry_deliveries: [
+      'delivery_key', 'inquiry_id', 'kind', 'recipient_telegram_id', 'source_chat_id',
+      'source_message_id', 'telegram_message_id', 'status', 'attempt_count', 'last_error', 'updated_at',
+    ],
+  };
+  for (const [table, columns] of Object.entries(expectedColumns)) {
+    const start = schema.indexOf(`export const ${table} = table('`);
+    const next = schema.indexOf('\nexport const ', start + 1);
+    const definition = schema.slice(start, next < 0 ? undefined : next);
+    for (const column of columns) {
+      assert.match(definition, new RegExp(`\\b${column}:\\s*(?:text|integer|json|boolean|now)\\(`), `${table}.${column}`);
+    }
+  }
+
+  for (const table of ['customers', 'administrators', 'products', 'carts', 'cart_items', 'orders']) {
+    assert.match(schema, new RegExp(`export const ${table}\\s*=\\s*table\\('`));
+  }
+  assert.doesNotMatch(schema, /(?:references|foreignKey)\s*\(/u);
 });
