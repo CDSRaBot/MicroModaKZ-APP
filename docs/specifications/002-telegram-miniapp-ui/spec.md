@@ -4,7 +4,7 @@
 
 **Created**: 2027-01-01
 
-**Status**: Draft
+**Status**: Implementation complete; automated local checks pass; visual, Telegram runtime, and database migration validation pending
 
 **Input**: User description: Build the shopping Mini App UI using Telegram-provided standard styles and a lightweight frontend stack; work interactively, starting with a UI specification.
 
@@ -380,6 +380,37 @@ verified Telegram user ID, and active administrators receive a notification.
 - **SC-015**: Automated tests verify that a customer with an active inquiry
   cannot create a second active conversation and can submit a new inquiry
   after either the customer or an administrator closes the current one.
+
+### Current Evidence and Release Readiness
+
+The local automated suite passed 180/180 tests, and `npm run build` passed,
+including TypeScript checking. This is not a production-readiness claim.
+`#123` and `#125` track test-bot/Telegram runtime validation; `#124` tracks
+authorized test-database migration. Local acceptance evidence gaps for
+SC-002–SC-006 are tracked in `#126`.
+
+| Criterion | Local automated evidence | Current state / remaining evidence |
+|---|---|---|
+| SC-001 | `test/integration/shopping-flow.integration.test.mjs`, `test/contracts/catalog-cart-order.contract.test.mjs`, and UI catalog/cart/checkout tests | Local automated coverage present; full suite passed |
+| SC-002 | `test/unit/localization.test.mjs`, `test/ui/localization.test.mjs` | Partial: supported locales and inquiry copy are checked, but not every customer-facing navigation/form/request-state string; tracked in `#126` |
+| SC-003 | `test/ui/catalog.test.mjs` | Partial: responsive breakpoints are checked as data/CSS; actual control reachability and horizontal overflow need browser validation; tracked in `#126` |
+| SC-004 | `test/ui/submission.test.mjs`, `test/ui/order-fixtures.test.mjs` | Partial: stable ID persistence and fixture replay are covered, but uncertain order-response retry behavior is not exercised end-to-end in the UI; tracked in `#126` |
+| SC-005 | `test/ui/host.test.mjs` | Partial: theme-change CSS-variable updates are checked; rendered text/control contrast across theme fixtures needs visual validation; tracked in `#126` |
+| SC-006 | `test/ui/catalog.test.mjs` | Partial: column breakpoints and 3:4 frame declarations are checked; rendered overflow at phone/intermediate/desktop widths needs browser validation; tracked in `#126` |
+| SC-007 | `test/ui/catalog.test.mjs`, `test/ui/lazy-images.test.mjs` | Local automated prefetch-range and lazy-load behavior covered |
+| SC-008 | `test/ui/product-cart.test.mjs` | Local automated single-unit add and next-step choices covered |
+| SC-009 | `test/unit/inquiries.test.mjs`, `test/unit/inquiry-endpoints.test.mjs`, `test/ui/inquiries.test.mjs` | Local automated server pricing, verified identity, omitted order fields, and inquiry submission covered |
+| SC-010 | `test/unit/inquiry-callbacks.test.mjs`, `test/unit/inquiries.test.mjs` | Local automated setting authorization, persistence, and disabled-mode enforcement covered |
+| SC-011 | `test/unit/inquiry-delivery.test.mjs`, `test/unit/inquiry-callbacks.test.mjs` | Local fake-adapter failure/retry and idempotency behavior covered; live delivery remains part of `#125` |
+| SC-012 | `test/ui/inquiries.test.mjs`, `test/unit/inquiry-endpoints.test.mjs` | Local automated disclosure and rejection of caller-supplied identity covered |
+| SC-013 | `test/unit/message-start.test.mjs`, `test/unit/inquiry-endpoints.test.mjs`, `test/unit/inquiry-delivery.test.mjs` | Fake-adapter coverage only; real launch/query context is `#123`, and Telegram publication is `#125` |
+| SC-014 | `test/unit/inquiry-relay.test.mjs` | Local fake-adapter relay/closure coverage; real Telegram relay remains `#125` |
+| SC-015 | `test/unit/inquiries.test.mjs`, `test/ui/inquiries.test.mjs` | Local automated one-active-thread, close, and reopen behavior covered |
+
+`npm test` and local fixtures do not verify Telegram authentication, SDK
+execution, Bot API delivery, the public Mini App URL, or database migration.
+Release remains blocked until `#123`–`#125` pass; SC-002–SC-006 also remain
+partially evidenced until `#126` is complete.
 
 ## Assumptions
 

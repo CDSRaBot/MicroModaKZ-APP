@@ -93,7 +93,7 @@ export interface InquiryPublication {
 
 export interface InquiryOutcome {
   inquiry_id: string;
-  status: string;
+  status: 'open' | 'closed';
   items: OrderItem[];
   total_kzt: number;
   submission_id: string;
