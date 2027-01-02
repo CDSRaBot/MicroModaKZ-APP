@@ -166,10 +166,11 @@ delivery. On a test bot, verify the actual inline Mini App launch and
 - [ ] T043 [US5] Add an inline `web_app` Mini App launch button to the private-chat `/start` flow in `tgcloud/handlers/message.js` using the configured deployed Mini App URL, and verify that the launch context supplies the required verified `query_id` on a test bot
 - [X] T044 [US5] Extend `tgcloud/handlers/callback_query.js` with persistent inquiry-mode toggle, authorized close actions, and administrator retry for eligible failed notifications; authorize mode changes/admin close/retry against the active administrator record and customer close only when the verified sender owns the inquiry
 - [X] T045 [US5] Extend `tgcloud/handlers/message.js` to route customer messages to active administrators and administrator replies-to-inquiry-notifications to the verified customer; map reply message IDs through `InquiryDelivery.telegram_message_id`, `.recipient_telegram_id`, and `.inquiry_id` from `data-model.md`, deduplicate source updates, and never log or persist message bodies
-- [ ] T046 [US5] Extend `ApiClient` contracts and endpoint mappings in `src/api/types.ts`, `src/api/client.ts`, and `src/api/fixtures.ts` for checkout mode and inquiry submit outcomes; test payloads and safe partial-delivery errors in `test/ui/api-client.test.mjs`
-- [ ] T047 [US5] Implement mode-aware checkout, privacy disclosure, inquiry progress/recovery, and active-thread blocking in `src/app.ts` and inquiry submission-key handling in `src/state/submission.ts`; do not present inquiry success until the endpoint confirms its persisted state and chat-publication outcome
-- [ ] T048 [US5] Add localized inquiry, conversation, authorization, delivery-failure, and close-state messages to `src/i18n/messages.ts` in Kazakh, Russian, and English
-- [ ] T049 [US5] Update local and test-bot inquiry scenarios in `docs/specifications/002-telegram-miniapp-ui/quickstart.md`, including schema migration, inline launch, `answerWebAppQuery`, both relay directions, close/reopen, failure recovery, and explicit live-runtime release gates
+- [X] T046 [US5] Extend `ApiClient` contracts and endpoint mappings in `src/api/types.ts`, `src/api/client.ts`, and `src/api/fixtures.ts` for checkout mode and inquiry submit outcomes; test payloads and safe partial-delivery errors in `test/ui/api-client.test.mjs`
+- [X] T047 [US5] Implement mode-aware checkout, privacy disclosure, inquiry progress/recovery, and active-thread blocking in `src/app.ts` and inquiry submission-key handling in `src/state/submission.ts`; do not present inquiry success until the endpoint confirms its persisted state and chat-publication outcome
+- [X] T048 [US5] Add localized inquiry, conversation, authorization, delivery-failure, and close-state messages to `src/i18n/messages.ts` in Kazakh, Russian, and English
+- [X] T049 [US5] Update local and test-bot inquiry scenarios in `docs/specifications/002-telegram-miniapp-ui/quickstart.md`, including schema migration, inline launch, `answerWebAppQuery`, both relay directions, close/reopen, failure recovery, and explicit live-runtime release gates
+- [X] T052 [US5] Retry only definite rate-limit/forbidden failures for stored inquiry relay messages through active-administrator controls; preserve delivery deduplication and never retry unknown outcomes
 
 ## Phase 9: Final Validation and Runtime Gate
 
@@ -211,6 +212,7 @@ that single field still needs to be set.
 | T049 | [#113](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/113) | Documentation |
 | T050 | [#114](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/114) | Database |
 | T051 | [#115](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/115) | Integration (field update pending) |
+| T052 | [#116](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/116) | Bot |
 
 ## Dependencies and Execution Order
 

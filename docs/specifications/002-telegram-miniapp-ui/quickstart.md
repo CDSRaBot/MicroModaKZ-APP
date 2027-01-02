@@ -63,26 +63,36 @@ fake user ID to production endpoints.
    `submission_id` is sent, while only that ID (not phone/address/comment) is
    kept in session storage. After reload, re-enter the form and verify the
    recovery path uses the same ID.
-7. Repeat localization tests for `kk`, `ru`, and `en`, and verify unsupported
-   locale falls back to `ru`.
-8. Enable inquiry mode in an authorized-admin fixture. Verify checkout hides
-   the order form, shows the sharing disclosure, creates a separate inquiry,
-   uses only the server cart/identity, and does not create an order.
-9. Retry an inquiry with the same submission ID and verify no duplicate.
-   Simulate query-result, admin-notification, and relay failures independently;
-   verify saved inquiries remain available, partial/unknown results are
-   explicit, and unsafe one-shot results are not blindly retried.
-10. Verify the one-active-thread rule, route customer messages to active
+7. Start the fixture UI with `npm run dev:demo` and add `?flow=inquiry` to
+    the local URL. From a populated cart, verify checkout mode is fetched before
+    rendering, order fields are absent, the relay/privacy disclosure is shown,
+    and inquiry submission displays the returned inquiry ID and explicit
+    publication/admin-notification outcomes. Verify inquiry retries reuse a
+    separate submission ID and never call the order endpoint. Remove the query
+    parameter to return to the standard order fixture.
+8. Repeat localization tests for `kk`, `ru`, and `en`, and verify unsupported
+    locale falls back to `ru`.
+9. Verify an inquiry-mode endpoint error for an existing active inquiry
+    directs the customer to continue or close the bot conversation. The local
+    fixture and endpoint contract tests verify idempotency, privacy disclosure,
+    and separate order/inquiry submission keys; they do not prove Telegram
+    delivery behavior.
+10. Retry an inquiry with the same submission ID and verify no duplicate.
+    Simulate query-result, admin-notification, and relay failures independently;
+    verify saved inquiries remain available, partial/unknown results are
+    explicit, and unsafe one-shot results are not blindly retried.
+11. Verify the one-active-thread rule, route customer messages to active
     administrators, route an admin reply-to-notification only from the active
     administrator who received that notification, and close from both customer
     and administrator controls. Confirm relay delivery is deduplicated by
     source chat/message, each copy is tagged with the inquiry ID, unsupported
-    group/service messages are not relayed, and message bodies are absent from
-    persistent delivery records and logs. A new inquiry must be accepted only
-    after closure.
-11. Change light/dark theme fixtures and viewport width; verify readable
+    group/service messages are not relayed, confirmed rate-limit/forbidden
+    relay failures can be retried by an active administrator, unknown outcomes
+    are not retried, and message bodies are absent from persistent delivery
+    records and logs. A new inquiry must be accepted only after closure.
+12. Change light/dark theme fixtures and viewport width; verify readable
     colors, reachable primary actions, and no horizontal overflow.
-12. Verify Telegram BackButton and MainButton behavior with a host bridge
+13. Verify Telegram BackButton and MainButton behavior with a host bridge
     fixture. This does not replace testing inside Telegram.
 
 ## Telegram runtime validation
