@@ -172,13 +172,14 @@ delivery. On a test bot, verify the actual inline Mini App launch and
 - [X] T049 [US5] Update local and test-bot inquiry scenarios in `docs/specifications/002-telegram-miniapp-ui/quickstart.md`, including schema migration, inline launch, `answerWebAppQuery`, both relay directions, close/reopen, failure recovery, and explicit live-runtime release gates
 - [X] T052 [US5] Retry only definite rate-limit/forbidden failures for stored inquiry relay messages through active-administrator controls; preserve delivery deduplication and never retry unknown outcomes
 
-## Phase 9: Final Validation and Runtime Gate
+## Phase 9: Local Validation and Live Runtime Gates
 
-**Purpose**: Verify schema compatibility and validate the bot-mediated inquiry
-flow without treating local tests as proof of live Telegram behavior.
+**Purpose**: Complete deterministic local checks separately from the Telegram
+runtime and authorized database checks that require external access.
 
-- [ ] T050 Extend `test/schema.test.mjs` to assert inquiry table fields, uniqueness/check constraints, and compatibility with existing shopping tables; review `npx tgcloud status` and apply `npx tgcloud migrate` only in the authorized test environment
-- [ ] T051 Run `npm test`, `npm run typecheck`, `npm run build`, and all inquiry scenarios from `docs/specifications/002-telegram-miniapp-ui/quickstart.md`; record live inline-launch, `query_id`, `answerWebAppQuery`, migration, and relay results, leaving production blocked if any runtime gate is unverified
+- [X] T043 [US5] Add an inline `web_app` Mini App launch button to the private-chat `/start` flow in `tgcloud/handlers/message.js` using the configured deployed Mini App URL; cover the local launch payload in `test/unit/message-start.test.mjs`
+- [X] T050 Extend `test/schema.test.mjs` to assert inquiry table fields, uniqueness/check constraints, and compatibility with existing shopping tables; keep assertions explicitly separate from applying a database migration
+- [X] T051 Run `npm test`, `npm run typecheck`, and `npm run build`; verify deterministic local and fake-adapter scenarios from `docs/specifications/002-telegram-miniapp-ui/quickstart.md` without treating them as proof of Telegram runtime behavior
 
 ## Phase 10: Audit Follow-ups
 
@@ -189,17 +190,24 @@ document evidence without overstating runtime readiness.
 - [X] T053 Narrow `InquiryOutcome.status` to `open | closed` in `src/api/types.ts` and align the malformed-status contract test in `test/ui/inquiry.test.mjs`
 - [X] T054 Test inquiry-close recovery after active-thread release failure in `test/unit/inquiries.test.mjs`; verify retry and stale-pointer cleanup do not allow a second active inquiry
 - [X] T055 Exercise the inquiry endpoint-to-delivery boundary with injected repository and Telegram API fakes in `test/unit/inquiry-endpoints.test.mjs`; verify verified context and idempotent replay
-- [ ] T056 Separate completed local checks from remaining test-bot, public Mini App, and authorized migration gates in this file and the corresponding Issues
+- [X] T056 Separate completed local checks from remaining test-bot, public Mini App, and authorized migration gates in this file and the corresponding Issues
 - [ ] T057 Update the implementation status and add an SC-001–SC-015 evidence matrix to `docs/specifications/002-telegram-miniapp-ui/spec.md`
+
+## Phase 11: External Runtime Gates
+
+**Purpose**: Validate the platform-dependent launch, migration, and end-to-end
+behavior only when the corresponding authorized environments are available.
+
+- [ ] T058 Verify the private `/start` Mini App launch on a test bot and confirm the inquiry endpoint receives a usable platform-verified `query_id`
+- [ ] T059 Review `npx tgcloud status`, apply `npx tgcloud migrate` only in the authorized test database, and verify the resulting inquiry schema
+- [ ] T060 Run the inquiry and standard checkout release scenarios on Telegram Serverless; record `answerWebAppQuery`, notifications, both relay directions, closure/reopen, error recovery, localization, and host-control results
 
 ## GitHub Issue Mapping
 
-All unchecked tasks below have an open Issue in the
-[MicroModaKZ Development project](https://github.com/users/CDSRaBot/projects/2).
-The Project `Spec ID` is `002-telegram-miniapp-ui`; all issues start in `Todo`.
-Area values below are the intended Project field values. GitHub throttled the
-Area-field update for T051 after its Issue was created and added to the Project;
-that single field still needs to be set.
+Every unchecked task below has an open Issue in the
+[MicroModaKZ Development project](https://github.com/users/CDSRaBot/projects/2);
+completed task mappings are retained for traceability. The Project `Spec ID` is
+`002-telegram-miniapp-ui`, and Area values are the corresponding Project fields.
 
 | Task | Issue | Project area |
 |---|---|---|
@@ -223,13 +231,16 @@ that single field still needs to be set.
 | T048 | [#111](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/111) | Mini App |
 | T049 | [#113](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/113) | Documentation |
 | T050 | [#114](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/114) | Database |
-| T051 | [#115](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/115) | Integration (field update pending) |
+| T051 | [#115](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/115) | Integration |
 | T052 | [#116](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/116) | Bot |
 | T053 | [#121](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/121) | Mini App |
 | T054 | [#122](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/122) | Database |
 | T055 | [#120](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/120) | Integration |
 | T056 | [#118](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/118) | Documentation |
 | T057 | [#119](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/119) | Documentation |
+| T058 | [#123](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/123) | Bot |
+| T059 | [#124](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/124) | Database |
+| T060 | [#125](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/125) | Integration |
 
 ## Dependencies and Execution Order
 
