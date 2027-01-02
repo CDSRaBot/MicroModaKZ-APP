@@ -132,7 +132,9 @@ async function relayToRecipient({
     updated_at: now,
   };
   const delivery = await findOrCreateDelivery(repository, row);
-  if (delivery.status !== 'pending') {
+  const retryableFailure = delivery.status === 'failed'
+    && ['BOT_API_RATE_LIMIT', 'BOT_API_FORBIDDEN'].includes(delivery.last_error);
+  if (delivery.status !== 'pending' && !retryableFailure) {
     return { status: delivery.status, attempted: false };
   }
   if (!Number.isSafeInteger(delivery.attempt_count)

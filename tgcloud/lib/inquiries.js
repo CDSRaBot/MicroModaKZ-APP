@@ -582,7 +582,7 @@ export async function retryInquiryNotifications({
     throw new TypeError('Inquiry delivery now must be a valid Date.');
   }
   if (!api || typeof api.sendMessage !== 'function') {
-    throw new TypeError('Inquiry notification retry API must implement sendMessage().');
+    throw new TypeError('Inquiry delivery retry API must implement sendMessage().');
   }
   const actorId = validTelegramId(actorTelegramId);
   const administrator = await requiredDeliveryMethod(repository, 'findAdministratorByTelegramId')(actorId);
@@ -602,34 +602,73 @@ export async function retryInquiryNotifications({
     throw new TypeError('Inquiry repository must return retryable deliveries as an array.');
   }
 
-  const labels = deliveryLabels(language);
   const counts = { attempted: 0, delivered: 0, failed: 0, unknown: 0, skipped: 0 };
   for (const delivery of deliveries) {
-    if (delivery.kind !== 'admin_notification'
+    if (!['admin_notification', 'relayed_message'].includes(delivery.kind)
       || delivery.status !== 'failed'
       || !['BOT_API_RATE_LIMIT', 'BOT_API_FORBIDDEN'].includes(delivery.last_error)) {
       counts.skipped += 1;
       continue;
     }
-    const recipient = await requiredDeliveryMethod(repository, 'findAdministratorByTelegramId')(
-      delivery.recipient_telegram_id,
-    );
-    if (!recipient || recipient.telegram_id !== delivery.recipient_telegram_id || recipient.is_active !== true) {
-      counts.skipped += 1;
-      continue;
+    let send;
+    let needsMessageId = false;
+    if (delivery.kind === 'admin_notification') {
+      const recipient = await requiredDeliveryMethod(repository, 'findAdministratorByTelegramId')(
+        delivery.recipient_telegram_id,
+      );
+      if (!recipient || recipient.telegram_id !== delivery.recipient_telegram_id || recipient.is_active !== true) {
+        counts.skipped += 1;
+        continue;
+      }
+      send = () => api.sendMessage({
+        chat_id: recipient.telegram_id,
+        text: renderAdminInquiryNotification(inquiry, customer, language),
+        reply_markup: inquiryKeyboard('admin', inquiry, language),
+      });
+      needsMessageId = true;
+    } else {
+      if (typeof api.copyMessage !== 'function'
+        || !Number.isSafeInteger(delivery.source_chat_id)
+        || delivery.source_chat_id <= 0
+        || !Number.isSafeInteger(delivery.source_message_id)
+        || delivery.source_message_id <= 0
+        || inquiry.status !== 'open') {
+        counts.skipped += 1;
+        continue;
+      }
+      const recipient = await requiredDeliveryMethod(repository, 'findAdministratorByTelegramId')(
+        delivery.recipient_telegram_id,
+      );
+      const isActiveAdministrator = recipient
+        && recipient.telegram_id === delivery.recipient_telegram_id
+        && recipient.is_active === true;
+      const isOwnAdministratorReply = delivery.recipient_telegram_id === customer.telegram_id
+        && delivery.source_chat_id === actorId;
+      if (!isActiveAdministrator && !isOwnAdministratorReply) {
+        counts.skipped += 1;
+        continue;
+      }
+      send = async () => {
+        await api.sendMessage({
+          chat_id: delivery.recipient_telegram_id,
+          text: `${deliveryLabels(language).inquiryId}: ${inquiry.inquiry_id}`,
+        });
+        return api.copyMessage({
+          chat_id: delivery.recipient_telegram_id,
+          from_chat_id: delivery.source_chat_id,
+          message_id: delivery.source_message_id,
+        });
+      };
+      needsMessageId = true;
     }
     const result = await attemptDelivery({
       api,
       repository,
       row: delivery,
       allowFailedRetry: true,
-      needsMessageId: true,
+      needsMessageId,
       now,
-      send: () => api.sendMessage({
-        chat_id: recipient.telegram_id,
-        text: renderAdminInquiryNotification(inquiry, customer, language),
-        reply_markup: inquiryKeyboard('admin', inquiry, language),
-      }),
+      send,
     });
     if (result.attempted) counts.attempted += 1;
     else counts.skipped += 1;
@@ -651,7 +690,7 @@ export async function getRetryableInquiryIds(repository, actorTelegramId) {
     throw new TypeError('Inquiry repository must return retryable deliveries as an array.');
   }
   return [...new Set(deliveries
-    .filter((delivery) => delivery.kind === 'admin_notification'
+    .filter((delivery) => ['admin_notification', 'relayed_message'].includes(delivery.kind)
       && delivery.status === 'failed'
       && ['BOT_API_RATE_LIMIT', 'BOT_API_FORBIDDEN'].includes(delivery.last_error))
     .map((delivery) => delivery.inquiry_id))].slice(0, 10);
@@ -908,7 +947,7 @@ export async function createInquiryRepository() {
       )).get(),
     findRetryableInquiryDeliveries: async (inquiryId) => {
       const filters = [
-        eq(inquiry_deliveries.kind, 'admin_notification'),
+        inArray(inquiry_deliveries.kind, ['admin_notification', 'relayed_message']),
         eq(inquiry_deliveries.status, 'failed'),
         inArray(inquiry_deliveries.last_error, ['BOT_API_RATE_LIMIT', 'BOT_API_FORBIDDEN']),
       ];

@@ -182,6 +182,48 @@ test('deduplicates replayed source messages without copying twice', async () => 
   assert.equal(api.tags.length, 2);
 });
 
+test('retries the same source message after a definite rate-limit failure without repeating delivered copies', async () => {
+  const repository = createRepository();
+  const copies = [];
+  const tags = [];
+  let firstRecipientAttempt = true;
+  const api = {
+    async sendMessage(payload) { tags.push(payload); },
+    async copyMessage(payload) {
+      copies.push(payload);
+      if (payload.chat_id === 2001 && firstRecipientAttempt) {
+        firstRecipientAttempt = false;
+        const error = new Error('rate limited');
+        error.code = 429;
+        throw error;
+      }
+      return { message_id: 5000 + copies.length };
+    },
+  };
+  const args = { api, repository, message: customerMessage() };
+
+  const first = await relayInquiryMessage(args);
+  const replay = await relayInquiryMessage(args);
+
+  assert.deepEqual(first.deliveries, {
+    attempted: 2,
+    delivered: 1,
+    failed: 1,
+    unknown: 0,
+    skipped: 0,
+  });
+  assert.deepEqual(replay.deliveries, {
+    attempted: 1,
+    delivered: 2,
+    failed: 0,
+    unknown: 0,
+    skipped: 1,
+  });
+  assert.equal(tags.length, 3);
+  assert.equal(copies.length, 3);
+  assert.equal(repository.state.deliveries.get('relayed_message:inquiry-1:1001:50:2001').status, 'delivered');
+});
+
 test('routes only replies to a delivered notification owned by the active administrator', async () => {
   const repository = createRepository();
   repository.state.deliveries.set('admin_notification:inquiry-1:2001', {

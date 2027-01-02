@@ -61,7 +61,7 @@ function createRepository() {
     async findRetryableInquiryDeliveries(inquiryId) {
       return [...state.deliveries.values()].filter((delivery) =>
         (!inquiryId || delivery.inquiry_id === inquiryId)
-        && delivery.kind === 'admin_notification'
+        && ['admin_notification', 'relayed_message'].includes(delivery.kind)
         && delivery.status === 'failed'
         && ['BOT_API_RATE_LIMIT', 'BOT_API_FORBIDDEN'].includes(delivery.last_error));
     },
@@ -106,11 +106,14 @@ function callback(data, id = 9001) {
 function apiStub() {
   const answers = [];
   const messages = [];
+  const copies = [];
   return {
     answers,
     messages,
+    copies,
     async answerCallbackQuery(payload) { answers.push(payload); },
-    async sendMessage(payload) { messages.push(payload); },
+    async sendMessage(payload) { messages.push(payload); return { message_id: 456 }; },
+    async copyMessage(payload) { copies.push(payload); return { message_id: 789 }; },
   };
 }
 
@@ -282,4 +285,42 @@ test('admin retry only retries definite rate-limit or forbidden failures', async
   assert.equal(repository.state.deliveries.get(retryable.delivery_key).telegram_message_id, 456);
   assert.equal(repository.state.deliveries.get(notRetryable.delivery_key).status, 'failed');
   assert.equal(api.answers[0].text, 'Retry finished: 1 delivered, 0 failed, 0 unknown.');
+});
+
+test('active administrators can retry a definitely failed relayed message', async () => {
+  const repository = createRepository();
+  const delivery = {
+    delivery_key: 'relayed_message:inquiry-1:1001:55:9001',
+    inquiry_id: 'inquiry-1',
+    kind: 'relayed_message',
+    recipient_telegram_id: 9001,
+    source_chat_id: 1001,
+    source_message_id: 55,
+    telegram_message_id: null,
+    status: 'failed',
+    attempt_count: 1,
+    last_error: 'BOT_API_RATE_LIMIT',
+  };
+  repository.state.deliveries.set(delivery.delivery_key, delivery);
+  const api = apiStub();
+
+  const result = await handleInquiryCallbackQuery(
+    callback('inquiry.admin_retry:inquiry-1'),
+    { api, repository },
+  );
+
+  assert.deepEqual(result, { ok: true, action: 'admin_retry' });
+  assert.deepEqual(api.messages, [{
+    chat_id: 9001,
+    text: 'Inquiry ID: inquiry-1',
+  }]);
+  assert.deepEqual(api.copies, [{
+    chat_id: 9001,
+    from_chat_id: 1001,
+    message_id: 55,
+  }]);
+  const updated = repository.state.deliveries.get(delivery.delivery_key);
+  assert.equal(updated.status, 'delivered');
+  assert.equal(updated.attempt_count, 2);
+  assert.equal(updated.telegram_message_id, 789);
 });
