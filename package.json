@@ -1,12 +1,20 @@
 {
   "name": "micromodakzapp",
   "private": true,
+  "type": "module",
   "devDependencies": {
-    "@tgcloud/cli": "^0.2.0"
+    "@tgcloud/cli": "^0.2.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   },
   "scripts": {
     "test": "node --test \"test/**/*.test.mjs\"",
-    "deploy": "tgcloud push",
+    "dev": "vite",
+    "dev:demo": "vite --mode demo",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "deploy": "npm run build && tgcloud push",
     "status": "tgcloud status",
     "run": "tgcloud run"
   }

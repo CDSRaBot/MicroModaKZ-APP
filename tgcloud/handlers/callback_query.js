@@ -1,5 +1,10 @@
 import { getHandlerTelegramId, requireActiveHandlerAdministrator } from '../lib/auth.js';
 import { CatalogError, createCatalogAdminService } from '../lib/catalog.js';
+import { createInquiryRepository } from '../lib/inquiries.js';
+import {
+  handleInquiryCallbackQuery,
+  parseInquiryCallbackData,
+} from '../lib/inquiry-callbacks.js';
 import { getMessage, selectLocale } from '../lib/localization.js';
 
 const CALLBACK_DATA_PATTERN = /^catalog\.(publish|hide):([0-9]{13})$/u;
@@ -62,6 +67,20 @@ async function refuse(callbackQuery, api, language, code) {
  * can be tested without loading the platform SDK.
  */
 export async function handleCallbackQuery(callbackQuery, ctx = {}, dependencies = {}) {
+  const inquiryAction = parseInquiryCallbackData(callbackQuery?.data);
+  if (inquiryAction) {
+    const api = dependencies.api ?? (await import('sdk')).api;
+    const repository = dependencies.inquiryRepository
+      ?? repositoriesFrom(ctx)?.inquiry
+      ?? dependencies.repositories?.inquiry
+      ?? await createInquiryRepository();
+    return handleInquiryCallbackQuery(callbackQuery, {
+      api,
+      repository,
+      now: dependencies.now,
+    });
+  }
+
   const api = dependencies.api ?? (await createRuntimeDependencies()).api;
   await api.answerCallbackQuery({ callback_query_id: callbackQuery?.id });
 

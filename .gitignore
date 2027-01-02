@@ -2,6 +2,7 @@
 .project/
 .specify/memory/constitution.md
 node_modules/
-.env
+dist/
+.env*
 .vscode/
 AGENTS.md

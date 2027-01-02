@@ -306,6 +306,7 @@ const me = await api.getMe()                          // → the unwrapped `resu
 await api.sendMessage({ chat_id: id, text: 'Hello!' })
 await api.editMessageText({ chat_id, message_id, text: 'Updated' })
 await api.answerCallbackQuery({ callback_query_id, text: 'Done' })
+await api.answerWebAppQuery({ web_app_query_id, result })
 ```
 
 - **The envelope is unwrapped.** On `{ ok: true }` the call resolves to `result`
@@ -323,6 +324,13 @@ try {
   if (e.code !== 400) throw e;   // 400 = already gone; anything else is a real error
 }
 ```
+
+For a Mini App launched from the bot chat, the endpoint can read the optional
+`ctx.initData.query_id` from the platform-verified context and pass it to
+`answerWebAppQuery`. Persist the business operation before calling this
+one-shot method; if delivery is uncertain, do not blindly repeat the same
+query ID. A successful local SDK test does not prove that a particular launch
+path supplies a `query_id`.
 
 ## Files (upload / download)
 
@@ -429,8 +437,9 @@ export default async function (input, ctx) {
 
 - `input` — the JSON object the Mini App sent (always an object).
 - `ctx.initData` — same shape as `Telegram.WebApp.initDataUnsafe` on the client
-  (`user`, `chat`, `start_param`, `auth_date`, …), but verified: a call without
-  valid init data gets `401` and the endpoint never runs.
+  (`user`, optional `query_id`, `chat`, `start_param`, `auth_date`, …), but
+  verified: a call without valid init data gets `401` and the endpoint never
+  runs.
 - Return value → JSON `result`.
 - `throw new EndpointError(description, parameters?)` → `400`,
   `{ ok: false, error_type: "ENDPOINT_ERROR", description, parameters }`.

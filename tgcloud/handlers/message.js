@@ -7,6 +7,10 @@ import { createLogger } from '../lib/logging.js';
 import { parseAdminCommand } from '../lib/catalog-commands.js';
 import { transitionOrderStatus } from '../lib/orders.js';
 import { retryFailedNotifications } from '../lib/notifications.js';
+import { createInquiryRepository } from '../lib/inquiries.js';
+import { isInquirySettingsCommand, showInquirySettings } from '../lib/inquiry-callbacks.js';
+import { isInquiryRelayCandidate, relayInquiryMessage } from '../lib/inquiry-relay.js';
+import { handleMiniAppStart, isStartCommand } from '../lib/miniapp-launch.js';
 import { administrators, customers, notification_deliveries, order_status_history, orders, products } from '../schema.js';
 
 function repositoriesFrom(context) {
@@ -144,17 +148,46 @@ function createRuntimeRepositories() {
 }
 
 export async function handleMessage(message, ctx = {}, dependencies = {}) {
+  const selectedApi = dependencies.api ?? api;
+  const language = selectLocale(message?.from?.language_code ?? dependencies.language);
+  if (isStartCommand(message?.text)) {
+    return handleMiniAppStart(message, {
+      api: selectedApi,
+      miniAppUrl: dependencies.miniAppUrl,
+      logger: dependencies.logger,
+    });
+  }
+  if (isInquirySettingsCommand(message?.text)) {
+    const repository = dependencies.inquiryRepository
+      ?? repositoriesFrom(ctx)?.inquiry
+      ?? await createInquiryRepository();
+    return showInquirySettings(message, {
+      api: selectedApi,
+      repository,
+    });
+  }
+
   const command = parseAdminCommand(message?.text);
   if (!command) {
     if (isCatalogCommandCandidate(message?.text)) {
-      const language = selectLocale(message?.from?.language_code ?? dependencies.language);
-      await (dependencies.api ?? api).sendMessage({
+      await selectedApi.sendMessage({
         chat_id: message.chat.id,
         text: getMessage('INVALID_INPUT', language),
       });
       return { ok: false, code: 'INVALID_INPUT' };
     }
-    await (dependencies.api ?? api).sendMessage({
+    if (isInquiryRelayCandidate(message)) {
+      const repository = dependencies.inquiryRepository
+        ?? repositoriesFrom(ctx)?.inquiry
+        ?? await createInquiryRepository();
+      const relay = await relayInquiryMessage({
+        api: selectedApi,
+        repository,
+        message,
+      });
+      if (relay.handled) return relay;
+    }
+    await selectedApi.sendMessage({
       chat_id: message.chat.id,
       text: `You said: ${message.text ?? '(no text)'}`,
     });
@@ -171,7 +204,6 @@ export async function handleMessage(message, ctx = {}, dependencies = {}) {
       logger: dependencies.logger,
     })
   );
-  const language = selectLocale(message?.from?.language_code ?? dependencies.language);
   let actor;
   try { actor = getHandlerTelegramId(message, ctx); } catch { actor = undefined; }
   const logger = dependencies.logger ?? createLogger().with({ actor_category: 'administrator', actor_id: actor });

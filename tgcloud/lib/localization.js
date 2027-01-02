@@ -9,6 +9,96 @@ const LOCALE_TAGS = Object.freeze({
 });
 
 const SYSTEM_MESSAGES = Object.freeze({
+  START_WELCOME: Object.freeze({
+    kk: '{catalogName} каталогына қош келдіңіз!',
+    ru: 'Добро пожаловать в каталог «{catalogName}»!',
+    en: 'Welcome to the “{catalogName}” catalog!',
+  }),
+  OPEN_MINI_APP: Object.freeze({
+    kk: 'Дүкенді ашу',
+    ru: 'Открыть магазин',
+    en: 'Open shop',
+  }),
+  MINI_APP_NOT_CONFIGURED: Object.freeze({
+    kk: 'Дүкен уақытша қолжетімсіз. Кейінірек қайталап көріңіз.',
+    ru: 'Магазин пока недоступен. Попробуйте позже.',
+    en: 'The shop is not available yet. Please try again later.',
+  }),
+  MINI_APP_PRIVATE_CHAT_REQUIRED: Object.freeze({
+    kk: 'Дүкенді ашу үшін боттың жеке чатын ашыңыз.',
+    ru: 'Чтобы открыть магазин, перейдите в личный чат с ботом.',
+    en: 'Open the bot in a private chat to access the store.',
+  }),
+  INQUIRY_MODE_STATUS: Object.freeze({
+    kk: 'Себет сұраулары режимі: {status}',
+    ru: 'Режим запросов по корзине: {status}',
+    en: 'Cart inquiry mode: {status}',
+  }),
+  INQUIRY_MODE_ON: Object.freeze({
+    kk: 'қосулы',
+    ru: 'включён',
+    en: 'on',
+  }),
+  INQUIRY_MODE_OFF: Object.freeze({
+    kk: 'өшірулі',
+    ru: 'выключен',
+    en: 'off',
+  }),
+  INQUIRY_MODE_ENABLE: Object.freeze({
+    kk: 'Сұраулар режимін қосу',
+    ru: 'Включить запросы по корзине',
+    en: 'Enable cart inquiries',
+  }),
+  INQUIRY_MODE_DISABLE: Object.freeze({
+    kk: 'Сұраулар режимін өшіру',
+    ru: 'Выключить запросы по корзине',
+    en: 'Disable cart inquiries',
+  }),
+  INQUIRY_MODE_UPDATED: Object.freeze({
+    kk: 'Сұраулар режимі жаңартылды.',
+    ru: 'Режим запросов обновлён.',
+    en: 'Cart inquiry mode updated.',
+  }),
+  INQUIRY_MODE_COMMAND: Object.freeze({
+    kk: 'Сұраулар режимін басқару үшін жеке чатта /inquiry пәрменін пайдаланыңыз.',
+    ru: 'Управляйте режимом запросов в личном чате командой /inquiry.',
+    en: 'Manage inquiry mode in the bot private chat with /inquiry.',
+  }),
+  INQUIRY_CLOSE_SUCCESS: Object.freeze({
+    kk: 'Өтініш жабылды.',
+    ru: 'Запрос закрыт.',
+    en: 'Inquiry closed.',
+  }),
+  INQUIRY_RETRY_BUTTON: Object.freeze({
+    kk: 'Қайталау: {inquiryId}',
+    ru: 'Повторить: {inquiryId}',
+    en: 'Retry: {inquiryId}',
+  }),
+  INQUIRY_RETRY_SUMMARY: Object.freeze({
+    kk: 'Қайталау аяқталды: {delivered} жіберілді, {failed} қате, {unknown} белгісіз.',
+    ru: 'Повтор завершён: доставлено {delivered}, ошибок {failed}, неизвестно {unknown}.',
+    en: 'Retry finished: {delivered} delivered, {failed} failed, {unknown} unknown.',
+  }),
+  INQUIRY_RETRY_NOTHING: Object.freeze({
+    kk: 'Қайталауға дайын хабарламалар жоқ.',
+    ru: 'Нет уведомлений, доступных для повтора.',
+    en: 'There are no eligible notifications to retry.',
+  }),
+  INQUIRY_ADMIN_REPLY_HINT: Object.freeze({
+    kk: 'Жауапты хабарламаның өзіне Reply арқылы жіберіңіз.',
+    ru: 'Чтобы ответить покупателю, используйте Reply на уведомление.',
+    en: 'Reply directly to the inquiry notification to message the customer.',
+  }),
+  INQUIRY_RELAY_TAG: Object.freeze({
+    kk: 'Өтініш ID: {inquiryId}',
+    ru: 'ID запроса: {inquiryId}',
+    en: 'Inquiry ID: {inquiryId}',
+  }),
+  INQUIRY_ACTION_FAILED: Object.freeze({
+    kk: 'Әрекетті орындау мүмкін болмады.',
+    ru: 'Не удалось выполнить действие.',
+    en: 'The action could not be completed.',
+  }),
   ADMIN_NOT_AUTHORIZED: Object.freeze({
     kk: 'Әкімші ретінде әрекет етуге рұқсат жоқ.',
     ru: 'У вас нет прав администратора.',
