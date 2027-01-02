@@ -188,7 +188,7 @@ document evidence without overstating runtime readiness.
 
 - [X] T053 Narrow `InquiryOutcome.status` to `open | closed` in `src/api/types.ts` and align the malformed-status contract test in `test/ui/inquiry.test.mjs`
 - [X] T054 Test inquiry-close recovery after active-thread release failure in `test/unit/inquiries.test.mjs`; verify retry and stale-pointer cleanup do not allow a second active inquiry
-- [ ] T055 Exercise the inquiry endpoint-to-delivery boundary with injected repository and Telegram API fakes in `test/unit/inquiry-endpoints.test.mjs`; verify verified context and idempotent replay
+- [X] T055 Exercise the inquiry endpoint-to-delivery boundary with injected repository and Telegram API fakes in `test/unit/inquiry-endpoints.test.mjs`; verify verified context and idempotent replay
 - [ ] T056 Separate completed local checks from remaining test-bot, public Mini App, and authorized migration gates in this file and the corresponding Issues
 - [ ] T057 Update the implementation status and add an SC-001–SC-015 evidence matrix to `docs/specifications/002-telegram-miniapp-ui/spec.md`
 

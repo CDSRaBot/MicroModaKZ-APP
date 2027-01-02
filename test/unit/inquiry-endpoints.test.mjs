@@ -6,6 +6,7 @@ import {
   createInquiryEndpoint,
   InquiryEndpointError,
 } from '../../tgcloud/endpoints/inquiries.js';
+import { deliverInquiry } from '../../tgcloud/lib/inquiries.js';
 
 const context = {
   initData: {
@@ -122,4 +123,83 @@ test('inquiry replay exposes the saved inquiry to idempotent delivery work', asy
   assert.equal(replay.replayed, true);
   assert.deepEqual(replay.publication, { replayed: true });
   assert.deepEqual(replayStates, [false, true]);
+});
+
+test('endpoint delivery uses verified context and does not repeat delivered work on replay', async () => {
+  const repositoryState = repository();
+  const deliveries = new Map();
+  Object.assign(repositoryState, {
+    async findActiveAdministrators() {
+      return [{ telegram_id: 9001, is_active: true }];
+    },
+    async findInquiryDeliveryByKey(key) {
+      return deliveries.get(key) ?? null;
+    },
+    async insertInquiryDelivery(row) {
+      if (deliveries.has(row.delivery_key)) return null;
+      const saved = { ...row };
+      deliveries.set(row.delivery_key, saved);
+      return saved;
+    },
+    async claimInquiryDelivery(key, status, attemptCount, updatedAt) {
+      const saved = deliveries.get(key);
+      if (!saved || saved.status !== status || saved.attempt_count !== attemptCount) return false;
+      deliveries.set(key, {
+        ...saved,
+        status: 'in_flight',
+        attempt_count: attemptCount + 1,
+        last_error: 'DELIVERY_OUTCOME_UNKNOWN',
+        updated_at: updatedAt,
+      });
+      return true;
+    },
+    async updateInquiryDelivery(key, attemptCount, changes) {
+      const saved = deliveries.get(key);
+      if (!saved || saved.status !== 'in_flight' || saved.attempt_count !== attemptCount) return false;
+      Object.assign(saved, changes);
+      return true;
+    },
+  });
+  const queryAnswers = [];
+  const sentMessages = [];
+  const api = {
+    async answerWebAppQuery(payload) {
+      queryAnswers.push(payload);
+      return {};
+    },
+    async sendMessage(payload) {
+      sentMessages.push(payload);
+      return { message_id: 9000 + sentMessages.length };
+    },
+  };
+  const endpoint = createInquiryEndpoint({
+    repository: repositoryState,
+    options: { idFactory: () => 'inquiry-1' },
+    onPersisted: (inquiry, verified) => deliverInquiry({
+      api,
+      repository: repositoryState,
+      inquiryId: inquiry.inquiry_id,
+      telegramId: verified.telegramId,
+      queryId: verified.queryId,
+      language: verified.language,
+    }),
+  });
+  const input = {
+    submission_id: 'submission-1',
+    query_id: 'caller-query',
+  };
+
+  const first = await endpoint(input, context);
+  const replay = await endpoint(input, context);
+
+  assert.equal(first.inquiry_id, 'inquiry-1');
+  assert.equal(first.publication.publication_state, 'delivered');
+  assert.equal(replay.replayed, true);
+  assert.equal(replay.publication.publication_state, 'delivered');
+  assert.equal(queryAnswers.length, 1);
+  assert.equal(queryAnswers[0].web_app_query_id, 'verified-query');
+  assert.equal(queryAnswers[0].result.id, 'inquiry-1');
+  assert.deepEqual(sentMessages.map(({ chat_id }) => chat_id), [9001]);
+  assert.equal(deliveries.get('web_app_result:inquiry-1:1001').attempt_count, 1);
+  assert.equal(deliveries.get('admin_notification:inquiry-1:9001').attempt_count, 1);
 });
