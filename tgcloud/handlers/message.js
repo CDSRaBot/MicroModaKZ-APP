@@ -9,6 +9,7 @@ import { transitionOrderStatus } from '../lib/orders.js';
 import { retryFailedNotifications } from '../lib/notifications.js';
 import { createInquiryRepository } from '../lib/inquiries.js';
 import { isInquirySettingsCommand, showInquirySettings } from '../lib/inquiry-callbacks.js';
+import { isInquiryRelayCandidate, relayInquiryMessage } from '../lib/inquiry-relay.js';
 import { handleMiniAppStart, isStartCommand } from '../lib/miniapp-launch.js';
 import { administrators, customers, notification_deliveries, order_status_history, orders, products } from '../schema.js';
 
@@ -174,6 +175,17 @@ export async function handleMessage(message, ctx = {}, dependencies = {}) {
         text: getMessage('INVALID_INPUT', language),
       });
       return { ok: false, code: 'INVALID_INPUT' };
+    }
+    if (isInquiryRelayCandidate(message)) {
+      const repository = dependencies.inquiryRepository
+        ?? repositoriesFrom(ctx)?.inquiry
+        ?? await createInquiryRepository();
+      const relay = await relayInquiryMessage({
+        api: selectedApi,
+        repository,
+        message,
+      });
+      if (relay.handled) return relay;
     }
     await selectedApi.sendMessage({
       chat_id: message.chat.id,

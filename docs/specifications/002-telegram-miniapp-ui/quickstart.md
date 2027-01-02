@@ -73,9 +73,13 @@ fake user ID to production endpoints.
    verify saved inquiries remain available, partial/unknown results are
    explicit, and unsafe one-shot results are not blindly retried.
 10. Verify the one-active-thread rule, route customer messages to active
-    administrators, route an admin reply-to-notification to the right
-    customer, and close from both customer and administrator controls. A new
-    inquiry must be accepted only after closure.
+    administrators, route an admin reply-to-notification only from the active
+    administrator who received that notification, and close from both customer
+    and administrator controls. Confirm relay delivery is deduplicated by
+    source chat/message, each copy is tagged with the inquiry ID, unsupported
+    group/service messages are not relayed, and message bodies are absent from
+    persistent delivery records and logs. A new inquiry must be accepted only
+    after closure.
 11. Change light/dark theme fixtures and viewport width; verify readable
     colors, reachable primary actions, and no horizontal overflow.
 12. Verify Telegram BackButton and MainButton behavior with a host bridge

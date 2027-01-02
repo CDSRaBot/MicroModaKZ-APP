@@ -899,6 +899,13 @@ export async function createInquiryRepository() {
     },
     findInquiryDeliveryByKey: async (key) => await db.select().from(inquiry_deliveries)
       .where(eq(inquiry_deliveries.delivery_key, key)).get(),
+    findInquiryDeliveryByMessageId: async (messageId, recipientTelegramId) =>
+      await db.select().from(inquiry_deliveries).where(and(
+        eq(inquiry_deliveries.telegram_message_id, messageId),
+        eq(inquiry_deliveries.recipient_telegram_id, recipientTelegramId),
+        eq(inquiry_deliveries.kind, 'admin_notification'),
+        eq(inquiry_deliveries.status, 'delivered'),
+      )).get(),
     findRetryableInquiryDeliveries: async (inquiryId) => {
       const filters = [
         eq(inquiry_deliveries.kind, 'admin_notification'),

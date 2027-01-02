@@ -89,6 +89,11 @@ const SYSTEM_MESSAGES = Object.freeze({
     ru: 'Чтобы ответить покупателю, используйте Reply на уведомление.',
     en: 'Reply directly to the inquiry notification to message the customer.',
   }),
+  INQUIRY_RELAY_TAG: Object.freeze({
+    kk: 'Өтініш ID: {inquiryId}',
+    ru: 'ID запроса: {inquiryId}',
+    en: 'Inquiry ID: {inquiryId}',
+  }),
   INQUIRY_ACTION_FAILED: Object.freeze({
     kk: 'Әрекетті орындау мүмкін болмады.',
     ru: 'Не удалось выполнить действие.',
