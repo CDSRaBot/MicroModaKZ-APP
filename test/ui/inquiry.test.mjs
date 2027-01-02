@@ -38,6 +38,7 @@ test('accepts a persisted inquiry with an explicit partial publication outcome',
 });
 
 test('does not confirm malformed outcomes or an outcome for a different submission', () => {
+  assert.equal(isConfirmedInquiryOutcome(outcome({ status: 'pending' }), 'submission-1'), false);
   assert.equal(isConfirmedInquiryOutcome(outcome({ publication: undefined }), 'submission-1'), false);
   assert.equal(isConfirmedInquiryOutcome(outcome({ submission_id: 'other' }), 'submission-1'), false);
   assert.equal(isConfirmedInquiryOutcome(outcome({ items: [] }), 'submission-1'), false);
