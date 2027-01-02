@@ -152,7 +152,7 @@ delivery. On a test bot, verify the actual inline Mini App launch and
 
 ### Tests
 
-- [ ] T035 [P] [US5] Add inquiry setting and administrator callback tests in `test/unit/inquiry-settings.test.mjs` for default-disabled mode, active-admin authorization, persistent changes, and refusal of inactive or unknown administrators
+- [X] T035 [P] [US5] Add inquiry setting and administrator callback tests in `test/unit/inquiry-settings.test.mjs` for default-disabled mode, active-admin authorization, persistent changes, and refusal of inactive or unknown administrators
 - [ ] T036 [P] [US5] Add inquiry endpoint contract tests in `test/contracts/inquiries.contract.test.mjs` for verified caller identity, current-mode enforcement, server cart/price snapshot, stable `customer_id` plus `submission_id` replay, one active inquiry, and recovery after closure
 - [ ] T037 [P] [US5] Add relay and delivery tests in `test/unit/inquiry-relay.test.mjs` for owner/admin authorization, message routing, duplicate update handling, close actions, unsupported message types, and independent Telegram delivery failures
 - [ ] T038 [P] [US5] Add inquiry checkout UI tests in `test/ui/inquiries.test.mjs` for mode selection, omitted order fields, sharing disclosure, blocked second inquiry, saved-but-not-delivered state, and stable retry behavior

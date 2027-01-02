@@ -180,9 +180,14 @@ test('inactive administrators and group chats cannot open the settings panel', a
     chat: { id: -10, type: 'group' },
     from: { id: 9001, language_code: 'en' },
   }, { api, repository });
+  const unknown = await showInquirySettings({
+    chat: { id: 9999, type: 'private' },
+    from: { id: 9999, language_code: 'en' },
+  }, { api, repository });
 
   assert.deepEqual(inactive, { ok: false, code: 'ADMIN_NOT_AUTHORIZED' });
   assert.deepEqual(group, { ok: false, code: 'PRIVATE_CHAT_REQUIRED' });
+  assert.deepEqual(unknown, { ok: false, code: 'ADMIN_NOT_AUTHORIZED' });
   assert.equal(api.messages[0].text, 'You are not authorized as an administrator.');
   assert.equal(Object.hasOwn(api.messages[0], 'reply_markup'), false);
 });
@@ -202,6 +207,19 @@ test('mode callback persists the desired setting and refuses inactive administra
   assert.equal(repository.state.setting.value, true);
   assert.equal(api.answers[0].text, 'Cart inquiry mode updated.');
   assert.equal(api.answers[1].show_alert, true);
+});
+
+test('unknown administrators cannot change inquiry mode', async () => {
+  const repository = createRepository();
+  const api = apiStub();
+  const result = await handleInquiryCallbackQuery(
+    callback('inquiry.mode:on', 9999),
+    { api, repository },
+  );
+
+  assert.deepEqual(result, { ok: false, code: 'ADMIN_NOT_AUTHORIZED' });
+  assert.equal(repository.state.setting, null);
+  assert.equal(api.answers[0].show_alert, true);
 });
 
 test('customer close callbacks require inquiry ownership', async () => {
