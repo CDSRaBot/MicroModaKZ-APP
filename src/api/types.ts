@@ -71,6 +71,41 @@ export interface OrderConfirmation {
   submission_id: string;
 }
 
+export type CheckoutMode = 'order' | 'inquiry';
+
+export interface CheckoutConfig {
+  mode: CheckoutMode;
+}
+
+export interface InquiryDeliveryCounts {
+  attempted: number;
+  delivered: number;
+  failed: number;
+  unknown: number;
+  skipped: number;
+}
+
+export interface InquiryPublication {
+  publication_state: 'delivered' | 'failed' | 'unknown' | 'not_attempted';
+  customer_control_state: 'not_needed' | 'delivered' | 'failed' | 'unknown' | 'not_attempted';
+  administrator_notifications: InquiryDeliveryCounts;
+}
+
+export interface InquiryOutcome {
+  inquiry_id: string;
+  status: string;
+  items: OrderItem[];
+  total_kzt: number;
+  submission_id: string;
+  replayed: boolean;
+  publication: InquiryPublication;
+}
+
+export interface CreateInquiryInput {
+  submission_id: string;
+  language: Locale;
+}
+
 export interface EndpointError {
   code?: string;
   description?: string;
@@ -83,5 +118,7 @@ export interface ApiClient {
   addToCart(productId: string, quantity: number, language: Locale): Promise<CartResponse>;
   updateCart(productId: string, quantity: number, language: Locale): Promise<CartResponse>;
   removeFromCart(productId: string, language: Locale): Promise<CartResponse>;
+  getCheckoutMode(language: Locale): Promise<CheckoutConfig>;
   createOrder(input: CreateOrderInput): Promise<OrderConfirmation>;
+  createInquiry(input: CreateInquiryInput): Promise<InquiryOutcome>;
 }

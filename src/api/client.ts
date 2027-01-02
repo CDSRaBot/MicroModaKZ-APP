@@ -1,9 +1,12 @@
 import type {
   ApiClient,
   CartResponse,
+  CheckoutConfig,
   CatalogResponse,
+  CreateInquiryInput,
   CreateOrderInput,
   EndpointError,
+  InquiryOutcome,
   Locale,
   OrderConfirmation,
 } from './types.ts';
@@ -69,7 +72,11 @@ export function createApiClient(call: EndpointCall): ApiClient {
       callEndpoint<CartResponse>('cart', { operation: 'update', product_id, quantity, language }),
     removeFromCart: (product_id: string, language: Locale) =>
       callEndpoint<CartResponse>('cart', { operation: 'remove', product_id, language }),
+    getCheckoutMode: (language: Locale) =>
+      callEndpoint<CheckoutConfig>('checkoutConfig', { language }),
     createOrder: (input: CreateOrderInput) =>
       callEndpoint<OrderConfirmation>('orders', { ...input }),
+    createInquiry: (input: CreateInquiryInput) =>
+      callEndpoint<InquiryOutcome>('inquiries', { operation: 'submit', ...input }),
   };
 }

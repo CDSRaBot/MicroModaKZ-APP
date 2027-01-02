@@ -12,34 +12,6 @@ test('maps catalog and cart actions to existing endpoint payloads', async () => 
       : { items: [], total_kzt: 0 };
   });
 
-  test('maps order submission to the existing orders endpoint without client identity', async () => {
-    const calls = [];
-    const client = createApiClient(async (name, input) => {
-      calls.push({ name, input });
-      return {
-        order_id: 'order-123',
-        status: 'created',
-        items: [],
-        total_kzt: 0,
-        fulfilment: { type: 'pickup', address: null, comment: null },
-        submission_id: 'submission-123',
-      };
-    });
-    const request = {
-      submission_id: 'submission-123',
-      phone: '+77001234567',
-      phone_consent: { confirmed: true, source: 'explicit' },
-      fulfilment: { type: 'pickup', address: null, comment: null },
-      language: 'ru',
-    };
-
-    const confirmation = await client.createOrder(request);
-    assert.equal(confirmation.order_id, 'order-123');
-    assert.deepEqual(calls, [{ name: 'orders', input: request }]);
-    assert.equal('telegram_id' in calls[0].input, false);
-    assert.equal('initData' in calls[0].input, false);
-  });
-
   await client.getCatalog('ru');
   await client.getCart('ru');
   await client.addToCart('2000000000008', 1, 'ru');
@@ -53,6 +25,70 @@ test('maps catalog and cart actions to existing endpoint payloads', async () => 
     { name: 'cart', input: { operation: 'update', product_id: '2000000000008', quantity: 2, language: 'ru' } },
     { name: 'cart', input: { operation: 'remove', product_id: '2000000000008', language: 'ru' } },
   ]);
+});
+
+test('maps checkout mode and inquiry submission without client identity or delivery authority', async () => {
+  const calls = [];
+  const client = createApiClient(async (name, input) => {
+    calls.push({ name, input });
+    if (name === 'checkoutConfig') return { mode: 'inquiry' };
+    return {
+      inquiry_id: 'inquiry-123',
+      status: 'open',
+      items: [],
+      total_kzt: 0,
+      submission_id: 'submission-123',
+      replayed: false,
+      publication: {
+        publication_state: 'unknown',
+        customer_control_state: 'delivered',
+        administrator_notifications: { attempted: 1, delivered: 1, failed: 0, unknown: 0, skipped: 0 },
+      },
+    };
+  });
+
+  assert.deepEqual(await client.getCheckoutMode('ru'), { mode: 'inquiry' });
+  const outcome = await client.createInquiry({ submission_id: 'submission-123', language: 'ru' });
+  assert.equal(outcome.publication.publication_state, 'unknown');
+  assert.deepEqual(calls, [
+    { name: 'checkoutConfig', input: { language: 'ru' } },
+    {
+      name: 'inquiries',
+      input: { operation: 'submit', submission_id: 'submission-123', language: 'ru' },
+    },
+  ]);
+  assert.equal('telegram_id' in calls[1].input, false);
+  assert.equal('query_id' in calls[1].input, false);
+  assert.equal('items' in calls[1].input, false);
+  assert.equal('mode' in calls[1].input, false);
+});
+
+test('maps order submission to the existing orders endpoint without client identity', async () => {
+  const calls = [];
+  const client = createApiClient(async (name, input) => {
+    calls.push({ name, input });
+    return {
+      order_id: 'order-123',
+      status: 'created',
+      items: [],
+      total_kzt: 0,
+      fulfilment: { type: 'pickup', address: null, comment: null },
+      submission_id: 'submission-123',
+    };
+  });
+  const request = {
+    submission_id: 'submission-123',
+    phone: '+77001234567',
+    phone_consent: { confirmed: true, source: 'explicit' },
+    fulfilment: { type: 'pickup', address: null, comment: null },
+    language: 'ru',
+  };
+
+  const confirmation = await client.createOrder(request);
+  assert.equal(confirmation.order_id, 'order-123');
+  assert.deepEqual(calls, [{ name: 'orders', input: request }]);
+  assert.equal('telegram_id' in calls[0].input, false);
+  assert.equal('initData' in calls[0].input, false);
 });
 
 test('normalizes endpoint error codes and fields without exposing unknown errors', async () => {
