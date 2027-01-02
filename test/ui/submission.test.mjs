@@ -40,6 +40,20 @@ test('recovers an unresolved submission ID after a new app instance is created',
   assert.equal(generated, false);
 });
 
+test('keeps order and inquiry submission IDs separate', () => {
+  const storage = createStorage();
+  const order = createSubmissionManager(storage, () => 'order-id');
+  const inquiry = createSubmissionManager(storage, () => 'inquiry-id', 'inquiry');
+
+  assert.equal(order.getOrCreate(), 'order-id');
+  assert.equal(inquiry.getOrCreate(), 'inquiry-id');
+  assert.equal(order.getCurrent(), 'order-id');
+  assert.equal(inquiry.getCurrent(), 'inquiry-id');
+  order.clear();
+  assert.equal(order.getCurrent(), null);
+  assert.equal(inquiry.getCurrent(), 'inquiry-id');
+});
+
 test('ignores empty malformed stored values and creates a fresh opaque ID', () => {
   const storage = createStorage([['micromoda.pending-order.submission-id', '  ']]);
   const manager = createSubmissionManager(storage, () => 'new-submission');

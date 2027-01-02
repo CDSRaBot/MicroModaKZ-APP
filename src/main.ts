@@ -10,6 +10,7 @@ if (!root) throw new Error('App root element was not found.');
 
 const demo = import.meta.env.MODE === 'demo';
 const host = demo ? undefined : getTelegramWebApp();
+const demoFlow = demo && new URLSearchParams(window.location.search).get('flow');
 
 if (!demo && !host) {
   const shell = document.createElement('main');
@@ -21,7 +22,7 @@ if (!demo && !host) {
 } else {
   const locale = selectLocale(host?.initDataUnsafe?.user?.language_code);
   const client = demo
-    ? createFixtureClient()
+    ? createFixtureClient({ checkoutMode: demoFlow === 'inquiry' ? 'inquiry' : 'order' })
     : createServerlessClient(host);
 
   if (!client) {

@@ -1,4 +1,8 @@
-const SUBMISSION_STORAGE_KEY = 'micromoda.pending-order.submission-id';
+type SubmissionKind = 'order' | 'inquiry';
+
+function submissionStorageKey(kind: SubmissionKind): string {
+  return `micromoda.pending-${kind}.submission-id`;
+}
 
 export interface SubmissionStorage {
   getItem(key: string): string | null;
@@ -9,9 +13,11 @@ export interface SubmissionStorage {
 export function createSubmissionManager(
   storage: SubmissionStorage,
   createId: () => string = () => globalThis.crypto.randomUUID(),
+  kind: SubmissionKind = 'order',
 ) {
+  const key = submissionStorageKey(kind);
   const getCurrent = (): string | null => {
-    const current = storage.getItem(SUBMISSION_STORAGE_KEY)?.trim();
+    const current = storage.getItem(key)?.trim();
     return current || null;
   };
   return {
@@ -21,11 +27,11 @@ export function createSubmissionManager(
       if (current) return current;
       const submissionId = createId();
       if (!submissionId.trim()) throw new Error('Submission ID generator returned an empty ID.');
-      storage.setItem(SUBMISSION_STORAGE_KEY, submissionId);
+      storage.setItem(key, submissionId);
       return submissionId;
     },
     clear(): void {
-      storage.removeItem(SUBMISSION_STORAGE_KEY);
+      storage.removeItem(key);
     },
   };
 }

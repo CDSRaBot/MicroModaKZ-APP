@@ -1,12 +1,16 @@
 import type {
   ApiClient,
   CartResponse,
+  CheckoutMode,
   CatalogProduct,
   CatalogResponse,
+  CreateInquiryInput,
   CreateOrderInput,
+  InquiryOutcome,
   Locale,
   OrderConfirmation,
 } from './types.ts';
+import { UiApiError } from './client.ts';
 
 const photos = {
   blueDress: 'https://live.staticflickr.com/2543/4116971279_d6b3ac2218_b.jpg',
@@ -78,9 +82,11 @@ const products: CatalogProduct[] = [
 
 export const fixtureProducts = products;
 
-export function createFixtureClient(): ApiClient {
+export function createFixtureClient({ checkoutMode = 'order' }: { checkoutMode?: CheckoutMode } = {}): ApiClient {
   let cart: CartResponse = { items: [], total_kzt: 0 };
   const orders = new Map<string, OrderConfirmation>();
+  const inquiries = new Map<string, InquiryOutcome>();
+  let activeInquiryId: string | null = null;
   return {
     async getCatalog(language: Locale): Promise<CatalogResponse> {
       return { products, language };
@@ -109,6 +115,9 @@ export function createFixtureClient(): ApiClient {
       cart = calculateCart(cart.items.filter(({ product_id }) => product_id !== productId));
       return structuredClone(cart);
     },
+    async getCheckoutMode() {
+      return { mode: checkoutMode };
+    },
     async createOrder(input: CreateOrderInput): Promise<OrderConfirmation> {
       const existing = orders.get(input.submission_id);
       if (existing) return structuredClone(existing);
@@ -135,6 +144,55 @@ export function createFixtureClient(): ApiClient {
       };
       orders.set(input.submission_id, structuredClone(confirmation));
       return structuredClone(confirmation);
+    },
+    async createInquiry(input: CreateInquiryInput): Promise<InquiryOutcome> {
+      if (checkoutMode !== 'inquiry') {
+        throw new UiApiError({ code: 'INQUIRY_MODE_DISABLED', description: 'Inquiry mode is disabled.' });
+      }
+      const existing = inquiries.get(input.submission_id);
+      if (existing) return { ...structuredClone(existing), replayed: true };
+      if (activeInquiryId) {
+        throw new UiApiError({ code: 'ACTIVE_INQUIRY', description: 'An inquiry is already active.' });
+      }
+      if (cart.items.length === 0) {
+        throw new UiApiError({ code: 'EMPTY_CART', description: 'Cart is empty.' });
+      }
+      const items = cart.items.map((item) => {
+        const product = products.find(({ id }) => id === item.product_id);
+        if (!product?.available) {
+          throw new UiApiError({ code: 'PRODUCT_UNAVAILABLE', description: 'A cart item is unavailable.' });
+        }
+        return {
+          product_id: product.id,
+          name: product.name,
+          attributes: product.attributes,
+          quantity: item.quantity,
+          unit_price_kzt: product.price_kzt,
+          line_total_kzt: product.price_kzt * item.quantity,
+        };
+      });
+      const inquiry: InquiryOutcome = {
+        inquiry_id: `demo_inquiry_${inquiries.size + 1}`,
+        status: 'open',
+        items,
+        total_kzt: items.reduce((total, item) => total + item.line_total_kzt, 0),
+        submission_id: input.submission_id,
+        replayed: false,
+        publication: {
+          publication_state: 'delivered',
+          customer_control_state: 'not_needed',
+          administrator_notifications: {
+            attempted: 1,
+            delivered: 1,
+            failed: 0,
+            unknown: 0,
+            skipped: 0,
+          },
+        },
+      };
+      inquiries.set(input.submission_id, structuredClone(inquiry));
+      activeInquiryId = inquiry.inquiry_id;
+      return structuredClone(inquiry);
     },
   };
 }

@@ -1,7 +1,9 @@
 import type {
   ApiClient,
   CartResponse,
+  CheckoutMode,
   CatalogProduct,
+  InquiryOutcome,
   Locale,
   OrderConfirmation,
 } from './api/types.ts';
@@ -16,6 +18,7 @@ import {
   type CheckoutField,
 } from './state/checkout.ts';
 import { createSubmissionManager } from './state/submission.ts';
+import { isConfirmedInquiryOutcome } from './state/inquiry.ts';
 import { UiApiError } from './api/client.ts';
 import { changeCartQuantity } from './ui/cart-quantity.ts';
 import { observeLazyImages } from './ui/lazy-images.ts';
@@ -43,10 +46,13 @@ export function mountApp({ root, api, locale, host }: AppOptions): () => void {
   const text = messages[locale];
   const stopThemeChanges = bindTelegramTheme(host, document.documentElement.style);
   let submission: ReturnType<typeof createSubmissionManager> | null = null;
+  let inquirySubmission: ReturnType<typeof createSubmissionManager> | null = null;
   try {
-    submission = createSubmissionManager(window.sessionStorage);
+    const storage = window.sessionStorage;
+    submission = createSubmissionManager(storage);
+    inquirySubmission = createSubmissionManager(storage, undefined, 'inquiry');
   } catch {
-    // Checkout remains available to browse, but order submission needs durable retry protection.
+    // Checkout remains available, but submissions need durable retry protection.
   }
   const state: {
     view: View;
@@ -59,11 +65,14 @@ export function mountApp({ root, api, locale, host }: AppOptions): () => void {
     cartMutationError: string | null;
     checkoutDraft: CheckoutDraft;
     checkoutFieldError: CheckoutField | null;
+    checkoutMode: CheckoutMode | null;
+    checkoutConfigRequest: RequestState;
     checkoutError: string | null;
     checkoutPending: boolean;
     checkoutUncertain: boolean;
     checkoutRecovery: boolean;
     confirmation: OrderConfirmation | null;
+    inquiryConfirmation: InquiryOutcome | null;
   } = {
     view: 'catalog',
     products: [],
@@ -81,11 +90,14 @@ export function mountApp({ root, api, locale, host }: AppOptions): () => void {
       comment: '',
     },
     checkoutFieldError: null,
+    checkoutMode: null,
+    checkoutConfigRequest: 'idle',
     checkoutError: null,
     checkoutPending: false,
     checkoutUncertain: false,
     checkoutRecovery: false,
     confirmation: null,
+    inquiryConfirmation: null,
   };
 
   let stopObserving = (): void => {};
@@ -463,21 +475,53 @@ export function mountApp({ root, api, locale, host }: AppOptions): () => void {
     renderCart();
   };
 
+  const loadCheckoutConfiguration = async (): Promise<void> => {
+    state.checkoutConfigRequest = 'loading';
+    state.checkoutMode = null;
+    state.checkoutError = null;
+    renderCheckout();
+    let mode: CheckoutMode;
+    try {
+      const configuration = await api.getCheckoutMode(locale);
+      if (configuration.mode !== 'order' && configuration.mode !== 'inquiry') {
+        throw new Error('Checkout configuration returned an unsupported mode.');
+      }
+      mode = configuration.mode;
+    } catch {
+      state.checkoutConfigRequest = 'error';
+      state.checkoutError = text.checkoutConfigError;
+      if (state.view === 'checkout') renderCheckout();
+      return;
+    }
+
+    state.checkoutMode = mode;
+    state.checkoutConfigRequest = 'success';
+    const activeSubmission = mode === 'inquiry' ? inquirySubmission : submission;
+    if (!activeSubmission) {
+      state.checkoutRecovery = false;
+      state.checkoutError = text.submissionStorageError;
+    } else {
+      try {
+        state.checkoutRecovery = activeSubmission.getCurrent() !== null;
+      } catch {
+        state.checkoutRecovery = false;
+        state.checkoutError = text.submissionStorageError;
+      }
+    }
+    if (state.view === 'checkout') renderCheckout();
+  };
+
   const beginCheckout = (): void => {
     if (!canSubmitCart(state.cart, state.products)) return;
     state.checkoutFieldError = null;
     state.checkoutUncertain = false;
-    state.checkoutError = submission ? null : text.submissionStorageError;
+    state.checkoutError = null;
     state.checkoutRecovery = false;
-    if (submission) {
-      try {
-        state.checkoutRecovery = submission.getCurrent() !== null;
-      } catch {
-        state.checkoutError = text.submissionStorageError;
-      }
-    }
     state.view = 'checkout';
+    state.checkoutConfigRequest = 'loading';
+    state.checkoutMode = null;
     renderCheckout();
+    void loadCheckoutConfiguration();
   };
 
   const fieldMessage = (field: CheckoutField): string => {
@@ -569,6 +613,75 @@ export function mountApp({ root, api, locale, host }: AppOptions): () => void {
     }
   };
 
+  const submitInquiry = async (): Promise<void> => {
+    if (state.checkoutPending || state.checkoutMode !== 'inquiry'
+      || !canSubmitCart(state.cart, state.products)) return;
+    if (!inquirySubmission) {
+      state.checkoutError = text.submissionStorageError;
+      renderCheckout();
+      return;
+    }
+    let submissionId: string;
+    try {
+      submissionId = inquirySubmission.getOrCreate();
+    } catch {
+      state.checkoutError = text.submissionStorageError;
+      renderCheckout();
+      return;
+    }
+
+    state.checkoutPending = true;
+    state.checkoutError = null;
+    state.checkoutUncertain = false;
+    state.checkoutRecovery = true;
+    renderCheckout();
+    try {
+      const outcome = await api.createInquiry({ submission_id: submissionId, language: locale });
+      if (!isConfirmedInquiryOutcome(outcome, submissionId)) {
+        throw new Error('Inquiry outcome did not confirm persistence and publication state.');
+      }
+      inquirySubmission.clear();
+      state.inquiryConfirmation = outcome;
+      state.checkoutRecovery = false;
+      state.checkoutUncertain = false;
+      state.view = 'inquiry-confirmation';
+    } catch (error) {
+      const endpointError = error instanceof UiApiError && error.code ? error : null;
+      state.checkoutUncertain = !endpointError;
+      state.checkoutRecovery = true;
+      if (!endpointError) state.checkoutError = text.inquiryUncertain;
+      else if (endpointError.code === 'ACTIVE_INQUIRY') state.checkoutError = text.activeInquiry;
+      else if (endpointError.code === 'INQUIRY_MODE_DISABLED') state.checkoutError = text.inquiryModeChanged;
+      else if (endpointError.code === 'EMPTY_CART') state.checkoutError = text.inquiryEmptyCart;
+      else if (endpointError.code === 'PRODUCT_UNAVAILABLE' || endpointError.code === 'PRODUCT_NOT_FOUND'
+        || endpointError.code === 'INVALID_CART') state.checkoutError = text.unavailableCartCheckout;
+      else state.checkoutError = endpointError.message || text.inquiryError;
+    } finally {
+      state.checkoutPending = false;
+      if (state.view === 'inquiry-confirmation') renderInquiryConfirmation();
+      else if (state.view === 'checkout') renderCheckout();
+    }
+  };
+
+  const appendCheckoutSummary = (shell: HTMLElement): void => {
+    const summary = element('section', 'checkout-summary');
+    summary.append(element('h2', 'section-title', state.checkoutMode === 'inquiry' ? text.inquiryItems : text.orderItems));
+    for (const item of state.cart.items) {
+      const product = state.products.find(({ id }) => id === item.product_id);
+      summary.append(element(
+        'p',
+        'checkout-summary-line',
+        `${product?.name ?? item.product_id} × ${item.quantity} — ${price(item.line_total_kzt)}`,
+      ));
+    }
+    summary.append(element(
+      'p',
+      'checkout-summary-total',
+      `${state.checkoutMode === 'inquiry' ? text.inquiryTotal : text.orderTotal}: ${price(state.cart.total_kzt)}`,
+    ));
+    shell.append(summary);
+  };
+
   const renderCheckout = (): void => {
     if (!canSubmitCart(state.cart, state.products)) {
       state.view = 'cart';
@@ -578,16 +691,56 @@ export function mountApp({ root, api, locale, host }: AppOptions): () => void {
     const shell = clearRoot();
     renderHeader(shell, { back: true, onBack: checkoutBack });
     setupBackButton(checkoutBack);
-    shell.append(element('h1', 'screen-title', text.checkout));
+    if (state.checkoutConfigRequest === 'loading') {
+      shell.append(element('h1', 'screen-title', text.checkout));
+      renderStatus(shell, text.loading);
+      return;
+    }
+    if (state.checkoutConfigRequest === 'error' || !state.checkoutMode) {
+      shell.append(element('h1', 'screen-title', text.checkout));
+      renderStatus(shell, text.checkoutConfigError, () => void loadCheckoutConfiguration());
+      return;
+    }
+    const inquiryMode = state.checkoutMode === 'inquiry';
+    shell.append(element('h1', 'screen-title', inquiryMode ? text.inquiryCheckout : text.checkout));
 
     if (state.checkoutRecovery || state.checkoutUncertain) {
-      const recovery = element('p', 'recovery-notice', text.recoveryNotice);
+      const recovery = element('p', 'recovery-notice', inquiryMode ? text.inquiryRecoveryNotice : text.recoveryNotice);
       recovery.setAttribute('role', 'status');
       shell.append(recovery);
     }
 
     const form = element('form', 'checkout-form');
     form.noValidate = true;
+    if (inquiryMode) {
+      const disclosure = element('p', 'inquiry-disclosure', text.inquiryDisclosure);
+      disclosure.setAttribute('role', 'note');
+      form.append(disclosure);
+      form.append(element('p', 'inquiry-disclosure', text.inquiryRelayDisclosure));
+      if (state.checkoutError) {
+        const error = element('p', 'inline-error checkout-error', state.checkoutError);
+        error.setAttribute('role', 'alert');
+        form.append(error);
+      }
+      const submit = element(
+        'button',
+        'button button-primary checkout-submit',
+        state.checkoutPending
+          ? text.inquirySending
+          : state.checkoutUncertain ? text.retryInquiry : text.submitInquiry,
+      );
+      submit.type = 'submit';
+      submit.disabled = state.checkoutPending || !inquirySubmission;
+      form.append(submit);
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        void submitInquiry();
+      });
+      shell.append(form);
+      appendCheckoutSummary(shell);
+      return;
+    }
+
     const phoneLabel = element('label', 'form-label', text.phone);
     const phone = element('input', 'form-input');
     phone.type = 'tel';
@@ -726,18 +879,54 @@ export function mountApp({ root, api, locale, host }: AppOptions): () => void {
       void submitOrder();
     });
     shell.append(form);
-    const summary = element('section', 'checkout-summary');
-    summary.append(element('h2', 'section-title', text.orderItems));
-    for (const item of state.cart.items) {
-      const product = state.products.find(({ id }) => id === item.product_id);
-      summary.append(element(
+    appendCheckoutSummary(shell);
+  };
+
+  const renderInquiryConfirmation = (): void => {
+    const outcome = state.inquiryConfirmation;
+    if (!outcome) {
+      state.view = 'catalog';
+      renderCatalog();
+      return;
+    }
+    const shell = clearRoot();
+    renderHeader(shell);
+    const content = element('article', 'order-confirmation inquiry-confirmation');
+    content.append(element('p', 'eyebrow', text.inquirySaved));
+    content.append(element('h1', 'confirmation-title', text.inquirySaved));
+    content.append(element('p', 'confirmation-number', `${text.inquiryId}: ${outcome.inquiry_id}`));
+    const publication = outcome.publication;
+    const publicationMessage = publication.publication_state === 'delivered'
+      ? text.inquiryPublished
+      : publication.customer_control_state === 'delivered'
+        ? text.inquirySavedControl
+        : text.inquirySavedNoChat;
+    content.append(element('p', 'inquiry-publication-state', publicationMessage));
+    content.append(element(
+      'p',
+      'inquiry-admin-state',
+      publication.administrator_notifications.delivered > 0
+        ? text.inquiryAdminNotified
+        : text.inquiryAdminDelayed,
+    ));
+    content.append(element('p', 'inquiry-conversation-note', text.inquiryConversationNote));
+    for (const item of outcome.items) {
+      content.append(element(
         'p',
         'checkout-summary-line',
-        `${product?.name ?? item.product_id} × ${item.quantity} — ${price(item.line_total_kzt)}`,
+        `${item.name} × ${item.quantity} — ${price(item.line_total_kzt)}`,
       ));
     }
-    summary.append(element('p', 'checkout-summary-total', `${text.orderTotal}: ${price(state.cart.total_kzt)}`));
-    shell.append(summary);
+    content.append(element('p', 'checkout-summary-total', `${text.inquiryTotal}: ${price(outcome.total_kzt)}`));
+    const returnButton = element('button', 'button button-primary return-catalog', text.returnToCatalog);
+    returnButton.type = 'button';
+    returnButton.addEventListener('click', () => {
+      state.inquiryConfirmation = null;
+      state.view = 'catalog';
+      renderCatalog();
+    });
+    content.append(returnButton);
+    shell.append(content);
   };
 
   const renderConfirmation = (): void => {
@@ -903,6 +1092,10 @@ export function mountApp({ root, api, locale, host }: AppOptions): () => void {
     }
     if (state.view === 'confirmation') {
       renderConfirmation();
+      return;
+    }
+    if (state.view === 'inquiry-confirmation') {
+      renderInquiryConfirmation();
       return;
     }
     renderCatalog();
