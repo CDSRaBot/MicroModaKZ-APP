@@ -92,8 +92,11 @@ When test-bot and Serverless access are available:
    address into `MINI_APP_URL` in the same file, then deploy again. Until this
    public URL is configured, `/start` reports that the shop is unavailable and
    does not send an invalid launch button.
-3. Use an active administrator to verify the persistent inquiry-mode toggle;
-   confirm an unauthorized Telegram user cannot change it.
+3. In the bot's private chat, use `/inquiry` as an active administrator to
+   inspect and change the persistent inquiry-mode setting. Confirm an inactive
+   or unknown Telegram user cannot open the controls or change the setting.
+   The panel exposes retries only for definite rate-limit/forbidden notification
+   failures; uncertain send outcomes must not be retried.
 4. Open `/start` in a private bot chat and launch the Mini App with the inline
    `web_app` button. Verify the endpoint receives verified user context and a
    usable `query_id` without the frontend supplying either value.

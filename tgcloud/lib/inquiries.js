@@ -16,6 +16,7 @@ const DELIVERY_LABELS = Object.freeze({
     quantity: 'саны',
     reply: 'Жауап беру',
     replyHint: 'Жауап беру үшін осы хабарламаға Reply арқылы жауап беріңіз.',
+    retry: 'Қайталау',
     close: 'Өтінішті жабу',
     savedNotDelivered: 'Өтініш сақталды, бірақ оны чатта жариялау расталмады.',
   }),
@@ -29,6 +30,7 @@ const DELIVERY_LABELS = Object.freeze({
     quantity: 'шт.',
     reply: 'Ответить',
     replyHint: 'Чтобы ответить покупателю, используйте Reply на это сообщение.',
+    retry: 'Повторить отправку',
     close: 'Закрыть запрос',
     savedNotDelivered: 'Запрос сохранён, но его публикация в чате не подтверждена.',
   }),
@@ -42,6 +44,7 @@ const DELIVERY_LABELS = Object.freeze({
     quantity: 'qty',
     reply: 'Reply',
     replyHint: 'Reply to this message to respond to the customer.',
+    retry: 'Retry notification',
     close: 'Close inquiry',
     savedNotDelivered: 'The inquiry was saved, but its chat publication was not confirmed.',
   }),
@@ -445,6 +448,7 @@ function inquiryKeyboard(action, inquiry, language) {
     inline_keyboard: [[
       { text: labels.reply, callback_data: callbackData('admin_reply', inquiryId) },
       { text: labels.close, callback_data: callbackData('admin_close', inquiryId) },
+      { text: labels.retry, callback_data: callbackData('admin_retry', inquiryId) },
     ]],
   };
 }
@@ -464,8 +468,11 @@ async function findOrCreateDelivery(repository, row) {
   throw new InquiryError('INQUIRY_DELIVERY_PERSISTENCE_FAILED');
 }
 
-async function claimDelivery(repository, delivery, now) {
-  if (delivery.status !== 'pending') return { delivery, claimed: false };
+async function claimDelivery(repository, delivery, now, allowFailed = false) {
+  const retryableFailure = allowFailed
+    && delivery.status === 'failed'
+    && ['BOT_API_RATE_LIMIT', 'BOT_API_FORBIDDEN'].includes(delivery.last_error);
+  if (delivery.status !== 'pending' && !retryableFailure) return { delivery, claimed: false };
   if (!Number.isSafeInteger(delivery.attempt_count) || delivery.attempt_count < 0
     || !Number.isSafeInteger(delivery.attempt_count + 1)) {
     throw new InquiryError('INQUIRY_DELIVERY_PERSISTENCE_FAILED');
@@ -515,9 +522,17 @@ async function finishDelivery(repository, delivery, changes, now) {
   if (!updated) throw new InquiryError('INQUIRY_DELIVERY_PERSISTENCE_CONFLICT');
 }
 
-async function attemptDelivery({ api, repository, row, send, needsMessageId = false, now }) {
+async function attemptDelivery({
+  api,
+  repository,
+  row,
+  send,
+  needsMessageId = false,
+  now,
+  allowFailedRetry = false,
+}) {
   const delivery = await findOrCreateDelivery(repository, row);
-  const attempt = await claimDelivery(repository, delivery, now);
+  const attempt = await claimDelivery(repository, delivery, now, allowFailedRetry);
   if (!attempt.claimed) return { status: attempt.delivery.status, attempted: false };
 
   let changes;
@@ -553,6 +568,93 @@ async function recordMissingQueryId(repository, row, now) {
   const concurrent = await requiredDeliveryMethod(repository, 'findInquiryDeliveryByKey')(row.delivery_key);
   if (concurrent) return concurrent;
   throw new InquiryError('INQUIRY_DELIVERY_PERSISTENCE_FAILED');
+}
+
+export async function retryInquiryNotifications({
+  api,
+  repository,
+  actorTelegramId,
+  inquiryId,
+  language,
+  now = new Date(),
+} = {}) {
+  if (!(now instanceof Date) || Number.isNaN(now.getTime())) {
+    throw new TypeError('Inquiry delivery now must be a valid Date.');
+  }
+  if (!api || typeof api.sendMessage !== 'function') {
+    throw new TypeError('Inquiry notification retry API must implement sendMessage().');
+  }
+  const actorId = validTelegramId(actorTelegramId);
+  const administrator = await requiredDeliveryMethod(repository, 'findAdministratorByTelegramId')(actorId);
+  if (!administrator || administrator.telegram_id !== actorId || administrator.is_active !== true) {
+    throw new InquiryError('ADMIN_NOT_AUTHORIZED');
+  }
+  if (typeof inquiryId !== 'string' || !inquiryId.trim()) {
+    throw new InquiryError('INVALID_INQUIRY_ID', 'inquiry_id');
+  }
+
+  const inquiry = await requiredDeliveryMethod(repository, 'findInquiryById')(inquiryId.trim());
+  if (!inquiry) throw new InquiryError('INQUIRY_NOT_FOUND', 'inquiry_id');
+  const customer = await requiredDeliveryMethod(repository, 'findCustomerById')(inquiry.customer_id);
+  if (!customer || customer.id !== inquiry.customer_id) throw new InquiryError('CUSTOMER_NOT_FOUND');
+  const deliveries = await requiredDeliveryMethod(repository, 'findRetryableInquiryDeliveries')(inquiry.inquiry_id);
+  if (!Array.isArray(deliveries)) {
+    throw new TypeError('Inquiry repository must return retryable deliveries as an array.');
+  }
+
+  const labels = deliveryLabels(language);
+  const counts = { attempted: 0, delivered: 0, failed: 0, unknown: 0, skipped: 0 };
+  for (const delivery of deliveries) {
+    if (delivery.kind !== 'admin_notification'
+      || delivery.status !== 'failed'
+      || !['BOT_API_RATE_LIMIT', 'BOT_API_FORBIDDEN'].includes(delivery.last_error)) {
+      counts.skipped += 1;
+      continue;
+    }
+    const recipient = await requiredDeliveryMethod(repository, 'findAdministratorByTelegramId')(
+      delivery.recipient_telegram_id,
+    );
+    if (!recipient || recipient.telegram_id !== delivery.recipient_telegram_id || recipient.is_active !== true) {
+      counts.skipped += 1;
+      continue;
+    }
+    const result = await attemptDelivery({
+      api,
+      repository,
+      row: delivery,
+      allowFailedRetry: true,
+      needsMessageId: true,
+      now,
+      send: () => api.sendMessage({
+        chat_id: recipient.telegram_id,
+        text: renderAdminInquiryNotification(inquiry, customer, language),
+        reply_markup: inquiryKeyboard('admin', inquiry, language),
+      }),
+    });
+    if (result.attempted) counts.attempted += 1;
+    else counts.skipped += 1;
+    if (result.status === 'delivered') counts.delivered += 1;
+    else if (result.status === 'failed') counts.failed += 1;
+    else if (result.status === 'unknown') counts.unknown += 1;
+  }
+  return counts;
+}
+
+export async function getRetryableInquiryIds(repository, actorTelegramId) {
+  const actorId = validTelegramId(actorTelegramId);
+  const administrator = await requiredDeliveryMethod(repository, 'findAdministratorByTelegramId')(actorId);
+  if (!administrator || administrator.telegram_id !== actorId || administrator.is_active !== true) {
+    throw new InquiryError('ADMIN_NOT_AUTHORIZED');
+  }
+  const deliveries = await requiredDeliveryMethod(repository, 'findRetryableInquiryDeliveries')();
+  if (!Array.isArray(deliveries)) {
+    throw new TypeError('Inquiry repository must return retryable deliveries as an array.');
+  }
+  return [...new Set(deliveries
+    .filter((delivery) => delivery.kind === 'admin_notification'
+      && delivery.status === 'failed'
+      && ['BOT_API_RATE_LIMIT', 'BOT_API_FORBIDDEN'].includes(delivery.last_error))
+    .map((delivery) => delivery.inquiry_id))].slice(0, 10);
 }
 
 function deliveryRow(inquiry, kind, recipientId, now) {
@@ -692,7 +794,7 @@ export function createInquiryService(repository, options = {}) {
 }
 
 export async function createInquiryRepository() {
-  const [{ default: db, and, eq }, schema] = await Promise.all([
+  const [{ default: db, and, eq, inArray }, schema] = await Promise.all([
     import('sdk/db'),
     import('../schema.js'),
   ]);
@@ -729,6 +831,8 @@ export async function createInquiryRepository() {
       .where(eq(administrators.telegram_id, id)).get(),
     findCustomerByTelegramId: async (id) => await db.select().from(customers)
       .where(eq(customers.telegram_id, id)).get(),
+    findCustomerById: async (id) => await db.select().from(customers)
+      .where(eq(customers.id, id)).get(),
     findCartByCustomerId: async (id) => await db.select().from(carts)
       .where(eq(carts.customer_id, id)).get(),
     findCartItemsByCartId: async (id) => await db.select().from(cart_items)
@@ -795,6 +899,18 @@ export async function createInquiryRepository() {
     },
     findInquiryDeliveryByKey: async (key) => await db.select().from(inquiry_deliveries)
       .where(eq(inquiry_deliveries.delivery_key, key)).get(),
+    findRetryableInquiryDeliveries: async (inquiryId) => {
+      const filters = [
+        eq(inquiry_deliveries.kind, 'admin_notification'),
+        eq(inquiry_deliveries.status, 'failed'),
+        inArray(inquiry_deliveries.last_error, ['BOT_API_RATE_LIMIT', 'BOT_API_FORBIDDEN']),
+      ];
+      if (inquiryId) filters.unshift(eq(inquiry_deliveries.inquiry_id, inquiryId));
+      return await db.select().from(inquiry_deliveries)
+        .where(and(...filters))
+        .limit(50)
+        .all();
+    },
     insertInquiryDelivery: async (row) => {
       const [delivery] = await db.insert(inquiry_deliveries).values(row)
         .onConflictDoNothing({ target: inquiry_deliveries.delivery_key })

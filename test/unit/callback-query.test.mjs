@@ -80,3 +80,34 @@ test('routes authorized publish and refuses unauthorized callbacks without mutat
   assert.equal(calls.filter((call) => call[0] === 'answer').length, 2);
   assert.equal(calls.filter((call) => Array.isArray(call) && call[0] === 2002).length, 0);
 });
+
+test('dispatches inquiry mode callbacks to the persisted inquiry controls', async () => {
+  const calls = [];
+  const repository = {
+    async findAdministratorByTelegramId(id) {
+      return id === 1001 ? { telegram_id: id, is_active: true } : null;
+    },
+    async findStoreSetting() { return null; },
+    async upsertStoreSetting(row) {
+      calls.push(['setting', row]);
+      return row;
+    },
+    async findRetryableInquiryDeliveries() { return []; },
+  };
+  const api = {
+    async answerCallbackQuery(payload) { calls.push(['answer', payload]); },
+  };
+
+  const result = await handleCallbackQuery(callback('inquiry.mode:on'), {}, {
+    api,
+    inquiryRepository: repository,
+  });
+
+  assert.deepEqual(result, { ok: true, action: 'mode' });
+  assert.equal(calls[0][0], 'setting');
+  assert.equal(calls[0][1].value, true);
+  assert.deepEqual(calls[1], ['answer', {
+    callback_query_id: 'query-1',
+    text: 'Cart inquiry mode updated.',
+  }]);
+});
