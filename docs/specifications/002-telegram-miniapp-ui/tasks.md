@@ -191,7 +191,8 @@ document evidence without overstating runtime readiness.
 - [X] T054 Test inquiry-close recovery after active-thread release failure in `test/unit/inquiries.test.mjs`; verify retry and stale-pointer cleanup do not allow a second active inquiry
 - [X] T055 Exercise the inquiry endpoint-to-delivery boundary with injected repository and Telegram API fakes in `test/unit/inquiry-endpoints.test.mjs`; verify verified context and idempotent replay
 - [X] T056 Separate completed local checks from remaining test-bot, public Mini App, and authorized migration gates in this file and the corresponding Issues
-- [ ] T057 Update the implementation status and add an SC-001–SC-015 evidence matrix to `docs/specifications/002-telegram-miniapp-ui/spec.md`
+- [X] T057 Update the implementation status and add an SC-001–SC-015 evidence matrix to `docs/specifications/002-telegram-miniapp-ui/spec.md`
+- [ ] T061 Close the local SC-002–SC-006 evidence gaps for exhaustive localization, rendered viewport/overflow and theme checks, and uncertain order-response retry behavior
 
 ## Phase 11: External Runtime Gates
 
@@ -241,6 +242,7 @@ completed task mappings are retained for traceability. The Project `Spec ID` is
 | T058 | [#123](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/123) | Bot |
 | T059 | [#124](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/124) | Database |
 | T060 | [#125](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/125) | Integration |
+| T061 | [#126](https://github.com/CDSRaBot/MicroModaKZ-APP/issues/126) | Mini App |
 
 ## Dependencies and Execution Order
 
